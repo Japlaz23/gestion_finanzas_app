@@ -78,6 +78,34 @@ $env:SUPABASE_DB_PASSWORD = "tu-contraseña-de-base-de-datos"
 
 La API queda disponible en `http://localhost:8080`.
 
+### Publicar el backend en Render
+
+Render es una opción sencilla para publicar esta API. Crea un **Web Service**
+desde el repositorio y configura:
+
+```text
+Root Directory: backend
+Runtime: Java
+Build Command: ./mvnw clean package -DskipTests
+Start Command: java -jar target/backend-0.0.1-SNAPSHOT.jar
+```
+
+Añade estas variables de entorno en Render:
+
+```text
+SPRING_PROFILES_ACTIVE=supabase
+SUPABASE_DB_URL=jdbc:postgresql://<host>:5432/postgres?sslmode=require
+SUPABASE_DB_USER=postgres
+SUPABASE_DB_PASSWORD=<database-password>
+JPA_DDL_AUTO=validate
+APP_CORS_ALLOWED_ORIGINS=http://localhost:5173,https://tu-proyecto.vercel.app
+```
+
+Render proporciona automáticamente la variable `PORT`; el backend ya está
+preparado para escucharla y mantiene `8080` como puerto local por defecto.
+Después del despliegue, usa la URL pública de Render terminada en
+`/api/v1` como `VITE_API_URL` en Vercel.
+
 ## App Android
 
 El cliente Android está en [`mobile/`](mobile/). Ábrelo con Android Studio y
