@@ -28,13 +28,31 @@ SUPABASE_DB_PASSWORD=<database-password>
 APP_CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
 ```
 
-3. Inicia la API desde `backend`:
+La plantilla está disponible en
+[`backend/.env.example`](backend/.env.example). No subas un archivo `.env` con
+la contraseña al repositorio.
+
+En PowerShell, define las variables en la misma terminal desde la que arrancarás
+Maven:
+
+```powershell
+$env:SUPABASE_DB_URL = "jdbc:postgresql://db.<project-ref>.supabase.co:5432/postgres?sslmode=require"
+$env:SUPABASE_DB_USER = "postgres"
+$env:SUPABASE_DB_PASSWORD = "tu-contraseña-de-base-de-datos"
+```
+
+3. Inicia la API conectada a Supabase desde `backend`:
 
 ```text
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=supabase"
 ```
 
 La API queda disponible en `http://localhost:8080`.
+
+El perfil `supabase` usa `ddl-auto=validate`: comprueba que las tablas existen,
+pero no modifica la base de datos. Ejecuta primero
+[`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql)
+en el SQL Editor de Supabase.
 
 ## API inicial
 
