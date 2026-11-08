@@ -6,10 +6,11 @@ import {
   getCategories,
   getSummary,
   getTransactions,
+  login,
+  register,
 } from './api'
-import type { Category, CreateTransaction, Summary, Transaction, TransactionType } from './types'
+import type { AuthUser, Category, CreateTransaction, Summary, Transaction, TransactionType } from './types'
 
-const DEMO_USER_ID = '00000000-0000-0000-0000-000000000001'
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' })
 
@@ -21,7 +22,17 @@ function rangeDates() {
 }
 
 function App() {
-  const [userId, setUserId] = useState(() => localStorage.getItem('demo-user-id') ?? DEMO_USER_ID)
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    const stored = localStorage.getItem('finance-user')
+    if (!stored) return null
+    try {
+      return JSON.parse(stored) as AuthUser
+    } catch {
+      localStorage.removeItem('finance-user')
+      return null
+    }
+  })
+  const userId = user?.id ?? ''
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -32,6 +43,7 @@ function App() {
   const [showCategoryForm, setShowCategoryForm] = useState(false)
 
   const loadData = useCallback(async () => {
+    if (!userId) return
     setLoading(true)
     setError('')
     try {
@@ -51,15 +63,26 @@ function App() {
   }, [period, userId])
 
   useEffect(() => {
-    localStorage.setItem('demo-user-id', userId)
-    void loadData()
-  }, [loadData, userId])
+    if (user) void loadData()
+  }, [loadData, user, userId])
+
+  function saveUser(authenticatedUser: AuthUser) {
+    localStorage.setItem('finance-user', JSON.stringify(authenticatedUser))
+    setUser(authenticatedUser)
+  }
+
+  function logout() {
+    localStorage.removeItem('finance-user')
+    setUser(null)
+    setTransactions([])
+    setCategories([])
+    setSummary(null)
+  }
 
   async function handleTransactionSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const payload: CreateTransaction = {
-      userId,
       type: form.get('type') as TransactionType,
       amount: Number(form.get('amount')),
       category: String(form.get('category')),
@@ -67,7 +90,7 @@ function App() {
       occurredAt: new Date(`${String(form.get('date'))}T12:00:00`).toISOString(),
     }
     try {
-      await createTransaction(payload)
+      await createTransaction(userId, payload)
       setShowForm(false)
       await loadData()
     } catch (requestError) {
@@ -104,6 +127,10 @@ function App() {
   )
   const maxExpense = Math.max(...expenseCategories.map((item) => item.total), 1)
 
+  if (!user) {
+    return <AuthScreen onAuthenticated={saveUser} />
+  }
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -123,7 +150,8 @@ function App() {
         <header className="topbar">
           <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>Resumen</h1></div>
           <div className="header-actions">
-            <label className="user-field"><span>ID de usuario</span><input value={userId} onChange={(event) => setUserId(event.target.value)} /></label>
+            <div className="user-field"><span>Sesión iniciada</span><strong>{user.name}</strong></div>
+            <button className="secondary-button" onClick={logout}>Cerrar sesión</button>
             <button className="primary-button" onClick={() => setShowForm(true)}>+ Añadir movimiento</button>
           </div>
         </header>
@@ -171,6 +199,31 @@ function App() {
       {showCategoryForm && <Modal title="Nueva categoría" onClose={() => setShowCategoryForm(false)}><form className="modal-form" onSubmit={(event) => void handleCategorySubmit(event)}><label>Nombre de la categoría<input name="name" maxLength={80} required autoFocus placeholder="Ej. Viajes" /></label><button className="primary-button full" type="submit">Crear categoría</button></form></Modal>}
     </div>
   )
+}
+
+function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: AuthUser) => void }) {
+  const [registerMode, setRegisterMode] = useState(false)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setLoading(true)
+    setError('')
+    try {
+      const authenticatedUser = registerMode
+        ? await register(String(form.get('name')), String(form.get('email')), String(form.get('password')))
+        : await login(String(form.get('email')), String(form.get('password')))
+      onAuthenticated(authenticatedUser)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'No se pudo iniciar sesión')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <main className="auth-page"><div className="auth-card"><div className="brand auth-brand"><span className="brand-mark">+</span><span>números</span></div><h1>{registerMode ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h1><p className="auth-subtitle">{registerMode ? 'Tu ID se generará automáticamente al registrarte.' : 'Inicia sesión para ver tus movimientos.'}</p>{error && <div className="alert">{error}</div>}<form className="modal-form" onSubmit={(event) => void handleSubmit(event)}>{registerMode && <label>Nombre<input name="name" maxLength={80} required autoFocus /></label>}<label>Correo electrónico<input name="email" type="email" required autoFocus={!registerMode} /></label><label>Contraseña<input name="password" type="password" minLength={8} required /></label><button className="primary-button full" disabled={loading} type="submit">{loading ? 'Cargando...' : registerMode ? 'Registrarme' : 'Iniciar sesión'}</button></form><button className="auth-switch" onClick={() => { setRegisterMode(!registerMode); setError('') }}>{registerMode ? 'Ya tengo una cuenta' : 'Crear una cuenta nueva'}</button></div></main>
 }
 
 function StatCard({ label, value, tone, icon, loading }: { label: string; value: number; tone: string; icon: string; loading: boolean }) {

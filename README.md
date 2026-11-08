@@ -10,9 +10,9 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:5173`. El campo **ID de usuario** usa por defecto un UUID
-de demostración; permite cambiarlo para probar usuarios distintos. El backend
-debe estar iniciado en `http://localhost:8080`.
+Abre `http://localhost:5173`. Regístrate o inicia sesión; el backend genera el
+UUID de la cuenta automáticamente y lo utiliza para asociar tus movimientos.
+El backend debe estar iniciado en `http://localhost:8080`.
 
 Backend REST para gestionar ingresos y gastos, conectado a PostgreSQL de Supabase.
 
@@ -56,16 +56,16 @@ en el SQL Editor de Supabase.
 
 ## API inicial
 
-Los movimientos pertenecen a un usuario de Supabase Auth mediante `userId`. En esta
-primera versión se recibe como parámetro provisional; antes de publicar la API hay
-que reemplazarlo por el `sub` del JWT validado por Spring Security.
+Los movimientos pertenecen a una cuenta de la tabla `users`. Las claves foráneas
+de `transactions.user_id` y `categories.user_id` impiden guardar datos para un
+usuario inexistente y eliminan sus datos asociados al borrar la cuenta.
 
 - `GET /api/v1/transactions?userId=<uuid>` lista movimientos.
 - `POST /api/v1/transactions` crea un movimiento:
 
 ```json
 {
-  "userId": "00000000-0000-0000-0000-000000000001",
+  "userId": "<id-generado-al-registrarse>",
   "type": "EXPENSE",
   "amount": 25.50,
   "category": "Alimentación",
