@@ -10,9 +10,9 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:5173`. El campo **ID de usuario** usa por defecto un UUID
-de demostración; permite cambiarlo para probar usuarios distintos. El backend
-debe estar iniciado en `http://localhost:8080`.
+Abre `http://localhost:5173`. Regístrate o inicia sesión; el backend genera el
+UUID de la cuenta automáticamente y lo utiliza para asociar tus movimientos.
+El backend debe estar iniciado en `http://localhost:8080`.
 
 Backend REST para gestionar ingresos y gastos, conectado a PostgreSQL de Supabase.
 
@@ -49,6 +49,23 @@ $env:SUPABASE_DB_PASSWORD = "tu-contraseña-de-base-de-datos"
 
 La API queda disponible en `http://localhost:8080`.
 
+## App Android
+
+El cliente Android está en [`mobile/`](mobile/). Ábrelo con Android Studio y
+espera a que Gradle sincronice las dependencias. Para el emulador Android, la
+app apunta por defecto a `http://10.0.2.2:8080`, que representa el
+`localhost` del ordenador donde se ejecuta el backend. Si usas un teléfono
+físico, conecta ambos dispositivos a la misma red Wi-Fi y genera la app pasando
+la IP local del ordenador:
+
+```powershell
+cd mobile
+.\gradlew.bat :app:installDebug -PapiBaseUrl=http://192.168.1.38:8080/api/v1/
+```
+
+Sustituye `192.168.1.38` por la IP local del ordenador. Si no conecta, permite
+el puerto TCP `8080` en el firewall de Windows.
+
 El perfil `supabase` usa `ddl-auto=validate`: comprueba que las tablas existen,
 pero no modifica la base de datos. Ejecuta primero
 [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql)
@@ -56,16 +73,16 @@ en el SQL Editor de Supabase.
 
 ## API inicial
 
-Los movimientos pertenecen a un usuario de Supabase Auth mediante `userId`. En esta
-primera versión se recibe como parámetro provisional; antes de publicar la API hay
-que reemplazarlo por el `sub` del JWT validado por Spring Security.
+Los movimientos pertenecen a una cuenta de la tabla `users`. Las claves foráneas
+de `transactions.user_id` y `categories.user_id` impiden guardar datos para un
+usuario inexistente y eliminan sus datos asociados al borrar la cuenta.
 
 - `GET /api/v1/transactions?userId=<uuid>` lista movimientos.
 - `POST /api/v1/transactions` crea un movimiento:
 
 ```json
 {
-  "userId": "00000000-0000-0000-0000-000000000001",
+  "userId": "<id-generado-al-registrarse>",
   "type": "EXPENSE",
   "amount": 25.50,
   "category": "Alimentación",

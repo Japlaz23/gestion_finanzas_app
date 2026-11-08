@@ -1,5 +1,11 @@
 export type TransactionType = 'INCOME' | 'EXPENSE'
 
+export interface AuthUser {
+  id: string
+  name: string
+  email: string
+}
+
 export interface Transaction {
   id: string
   type: TransactionType
@@ -31,7 +37,6 @@ export interface Summary {
 }
 
 export interface CreateTransaction {
-  userId: string
   type: TransactionType
   amount: number
   category: string

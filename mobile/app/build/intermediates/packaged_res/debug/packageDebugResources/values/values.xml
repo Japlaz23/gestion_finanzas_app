@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_transaction">＋ Añadir movimiento</string>
+    <string name="amount">Importe</string>
+    <string name="app_name">＋ números</string>
+    <string name="cancel">Cancelar</string>
+    <string name="category">Categoría</string>
+    <string name="create_account">Crear una cuenta</string>
+    <string name="create_account_subtitle">Crea tu cuenta</string>
+    <string name="delete">Eliminar</string>
+    <string name="description">Descripción</string>
+    <string name="email">Correo</string>
+    <string name="expense">Gasto</string>
+    <string name="have_account">Ya tengo una cuenta</string>
+    <string name="hello_user">Hola, %1$s</string>
+    <string name="income">Ingreso</string>
+    <string name="invalid_amount">Introduce un importe válido</string>
+    <string name="login">Iniciar sesión</string>
+    <string name="login_subtitle">Accede a tus finanzas</string>
+    <string name="logout">Salir</string>
+    <string name="name">Nombre</string>
+    <string name="no_transactions">Todavía no hay movimientos.</string>
+    <string name="password">Contraseña</string>
+    <string name="recent_transactions">Últimos movimientos</string>
+    <string name="register">Registrarme</string>
+    <string name="save">Guardar</string>
+    <string name="welcome_back">Bienvenido de nuevo</string>
+    <style name="MetricValue">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center</item>
+        <item name="android:padding">8dp</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="Theme.GestionFinanzas" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#242630</item>
+    </style>
+</resources>

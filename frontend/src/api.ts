@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   Category,
   CreateTransaction,
   Summary,
@@ -34,10 +35,24 @@ export function getTransactions(userId: string): Promise<Transaction[]> {
   return request(`/transactions?userId=${encodeURIComponent(userId)}`)
 }
 
-export function createTransaction(transaction: CreateTransaction): Promise<Transaction> {
+export function register(name: string, email: string, password: string): Promise<AuthUser> {
+  return request('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name, email, password }),
+  })
+}
+
+export function login(email: string, password: string): Promise<AuthUser> {
+  return request('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  })
+}
+
+export function createTransaction(userId: string, transaction: CreateTransaction): Promise<Transaction> {
   return request('/transactions', {
     method: 'POST',
-    body: JSON.stringify(transaction),
+    body: JSON.stringify({ ...transaction, userId }),
   })
 }
 

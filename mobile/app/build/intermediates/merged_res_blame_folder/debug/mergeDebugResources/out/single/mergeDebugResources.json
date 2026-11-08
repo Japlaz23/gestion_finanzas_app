@@ -1,0 +1,22 @@
+[
+    {
+        "merged": "com.gestionfinanzas.mobile.app-debug-20:/layout_auth_screen.xml.flat",
+        "source": "com.gestionfinanzas.mobile.app-main-22:/layout/auth_screen.xml"
+    },
+    {
+        "merged": "com.gestionfinanzas.mobile.app-debug-20:/layout_dashboard_screen.xml.flat",
+        "source": "com.gestionfinanzas.mobile.app-main-22:/layout/dashboard_screen.xml"
+    },
+    {
+        "merged": "com.gestionfinanzas.mobile.app-debug-20:/layout_transaction_row.xml.flat",
+        "source": "com.gestionfinanzas.mobile.app-main-22:/layout/transaction_row.xml"
+    },
+    {
+        "merged": "com.gestionfinanzas.mobile.app-debug-20:/layout_activity_main.xml.flat",
+        "source": "com.gestionfinanzas.mobile.app-main-22:/layout/activity_main.xml"
+    },
+    {
+        "merged": "com.gestionfinanzas.mobile.app-debug-20:/layout_transaction_dialog.xml.flat",
+        "source": "com.gestionfinanzas.mobile.app-main-22:/layout/transaction_dialog.xml"
+    }
+]
