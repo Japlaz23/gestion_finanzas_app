@@ -14,6 +14,35 @@ Abre `http://localhost:5173`. Regístrate o inicia sesión; el backend genera el
 UUID de la cuenta automáticamente y lo utiliza para asociar tus movimientos.
 El backend debe estar iniciado en `http://localhost:8080`.
 
+### Desarrollo local y publicación en Vercel
+
+En local, el frontend usa por defecto:
+
+```text
+VITE_API_URL=http://localhost:8080/api/v1
+```
+
+Para publicar el frontend en Vercel:
+
+1. Crea un proyecto en Vercel seleccionando la carpeta `frontend/` como raíz.
+2. Configura la variable de entorno `VITE_API_URL` para los entornos
+   **Production** y **Preview** con la URL pública del backend, por ejemplo:
+   `https://api.ejemplo.com/api/v1`.
+3. Vercel ejecutará `npm run build` y publicará la carpeta `dist/`.
+
+La URL de Vercel no puede conectarse a `localhost` del ordenador del
+desarrollador. Por tanto, para que la versión publicada funcione, el backend
+también debe estar desplegado en una URL pública. Configura entonces el CORS
+del backend incluyendo el frontend local y el dominio de Vercel:
+
+```text
+APP_CORS_ALLOWED_ORIGINS=http://localhost:5173,https://tu-proyecto.vercel.app
+```
+
+Las plantillas de configuración están disponibles en
+[`frontend/.env.example`](frontend/.env.example) y
+[`frontend/.env.production.example`](frontend/.env.production.example).
+
 Backend REST para gestionar ingresos y gastos, conectado a PostgreSQL de Supabase.
 
 ## Puesta en marcha
