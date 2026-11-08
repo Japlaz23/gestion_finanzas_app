@@ -1,0 +1,64 @@
+import type {
+  Category,
+  CreateTransaction,
+  Summary,
+  Transaction,
+} from './types'
+
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api/v1'
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  })
+
+  if (!response.ok) {
+    let message = `Error ${response.status}`
+    try {
+      const body = await response.json() as { error?: string }
+      message = body.error ?? message
+    } catch {
+      // The API may return an empty response for some errors.
+    }
+    throw new Error(message)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+  return response.json() as Promise<T>
+}
+
+export function getTransactions(userId: string): Promise<Transaction[]> {
+  return request(`/transactions?userId=${encodeURIComponent(userId)}`)
+}
+
+export function createTransaction(transaction: CreateTransaction): Promise<Transaction> {
+  return request('/transactions', {
+    method: 'POST',
+    body: JSON.stringify(transaction),
+  })
+}
+
+export function deleteTransaction(userId: string, id: string): Promise<void> {
+  return request(`/transactions/${id}?userId=${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  })
+}
+
+export function getCategories(userId: string): Promise<Category[]> {
+  return request(`/categories?userId=${encodeURIComponent(userId)}`)
+}
+
+export function createCategory(userId: string, name: string): Promise<Category> {
+  return request('/categories', {
+    method: 'POST',
+    body: JSON.stringify({ userId, name }),
+  })
+}
+
+export function getSummary(userId: string, from: string, to: string): Promise<Summary> {
+  const params = new URLSearchParams({ userId, from, to })
+  return request(`/summary?${params.toString()}`)
+}
