@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="8dp">
+    <EditText android:id="@+id/amount_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/amount" android:inputType="numberDecimal" />
+    <EditText android:id="@+id/category_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/category" android:inputType="textCapSentences" />
+    <EditText android:id="@+id/description_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/description" android:inputType="textCapSentences" />
+    <RadioGroup
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <RadioButton android:id="@+id/expense_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checked="true" android:text="@string/expense" />
+        <RadioButton android:id="@+id/income_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/income" />
+    </RadioGroup>
+</LinearLayout>

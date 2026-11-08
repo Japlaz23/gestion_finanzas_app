@@ -49,6 +49,23 @@ $env:SUPABASE_DB_PASSWORD = "tu-contraseña-de-base-de-datos"
 
 La API queda disponible en `http://localhost:8080`.
 
+## App Android
+
+El cliente Android está en [`mobile/`](mobile/). Ábrelo con Android Studio y
+espera a que Gradle sincronice las dependencias. Para el emulador Android, la
+app apunta por defecto a `http://10.0.2.2:8080`, que representa el
+`localhost` del ordenador donde se ejecuta el backend. Si usas un teléfono
+físico, conecta ambos dispositivos a la misma red Wi-Fi y genera la app pasando
+la IP local del ordenador:
+
+```powershell
+cd mobile
+.\gradlew.bat :app:installDebug -PapiBaseUrl=http://192.168.1.38:8080/api/v1/
+```
+
+Sustituye `192.168.1.38` por la IP local del ordenador. Si no conecta, permite
+el puerto TCP `8080` en el firewall de Windows.
+
 El perfil `supabase` usa `ddl-auto=validate`: comprueba que las tablas existen,
 pero no modifica la base de datos. Ejecuta primero
 [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql)
