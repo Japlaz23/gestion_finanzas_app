@@ -2,6 +2,7 @@ package com.gestionfinanzas.backend.api;
 
 import com.gestionfinanzas.backend.category.DuplicateCategoryException;
 import com.gestionfinanzas.backend.transaction.TransactionNotFoundException;
+import com.gestionfinanzas.backend.transaction.UserNotFoundException;
 import com.gestionfinanzas.backend.user.EmailAlreadyRegisteredException;
 import com.gestionfinanzas.backend.user.InvalidCredentialsException;
 import java.util.Map;
@@ -13,8 +14,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
-    @ExceptionHandler({TransactionNotFoundException.class, DuplicateCategoryException.class,
-            EmailAlreadyRegisteredException.class})
+    @ExceptionHandler({TransactionNotFoundException.class, UserNotFoundException.class,
+            DuplicateCategoryException.class, EmailAlreadyRegisteredException.class})
     public ResponseEntity<Map<String, String>> handleNotFoundOrConflict(RuntimeException exception) {
         HttpStatus status = exception instanceof TransactionNotFoundException
                 ? HttpStatus.NOT_FOUND : HttpStatus.CONFLICT;

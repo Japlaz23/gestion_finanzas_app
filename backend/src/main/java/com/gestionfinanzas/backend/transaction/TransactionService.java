@@ -1,6 +1,7 @@
 package com.gestionfinanzas.backend.transaction;
 
 import java.time.Instant;
+import com.gestionfinanzas.backend.user.UserRepository;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -10,9 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransactionService {
 
     private final TransactionRepository repository;
+    private final UserRepository userRepository;
 
-    public TransactionService(TransactionRepository repository) {
+    public TransactionService(TransactionRepository repository, UserRepository userRepository) {
         this.repository = repository;
+        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -26,6 +29,9 @@ public class TransactionService {
 
     @Transactional
     public TransactionDtos.Response create(TransactionDtos.CreateRequest request) {
+        if (!userRepository.existsById(request.userId())) {
+            throw new UserNotFoundException(request.userId());
+        }
         FinancialTransaction transaction = new FinancialTransaction(request.userId(), request.type(),
                 request.amount(), request.category().trim(), request.description(), request.occurredAt());
         return TransactionDtos.Response.from(repository.save(transaction));
