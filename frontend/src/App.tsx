@@ -55,6 +55,12 @@ function App() {
   const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos'>('resumen')
   const [transactionFilter, setTransactionFilter] = useState<'ALL' | TransactionType>('ALL')
   const [transactionSearch, setTransactionSearch] = useState('')
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('finance-theme') === 'dark')
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light'
+    localStorage.setItem('finance-theme', darkMode ? 'dark' : 'light')
+  }, [darkMode])
 
   const loadData = useCallback(async () => {
     if (!userId) return
@@ -230,6 +236,7 @@ function App() {
           <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : activeSection === 'pagos' ? 'Pagos programados' : activeSection === 'objetivos' ? 'Objetivos' : 'Resumen'}</h1></div>
           <div className="header-actions">
             <div className="user-field"><span>Sesión iniciada</span><strong>{user.name}</strong></div>
+            <button className="theme-toggle" onClick={() => setDarkMode((current) => !current)} aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>{darkMode ? '☀ Claro' : '☾ Oscuro'}</button>
             <button className="primary-button" onClick={() => setShowForm(true)}>+ Añadir movimiento</button>
           </div>
         </header>
