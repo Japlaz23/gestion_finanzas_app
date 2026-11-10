@@ -4,7 +4,7 @@ plugins {
 }
 
 val apiBaseUrl = providers.gradleProperty("apiBaseUrl")
-    .orElse("http://10.0.2.2:8080/api/v1/")
+    .orElse("https://gestion-finanzas-backend.onrender.com/api/v1/")
     .get()
 
 android {

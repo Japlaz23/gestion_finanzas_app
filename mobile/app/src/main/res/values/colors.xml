@@ -1,0 +1,10 @@
+<resources>
+    <color name="ink">#17231D</color>
+    <color name="muted">#66736B</color>
+    <color name="surface">#F5F7F2</color>
+    <color name="panel">#FFFFFF</color>
+    <color name="accent">#D7EF75</color>
+    <color name="income">#2F7D4A</color>
+    <color name="expense">#A75445</color>
+    <color name="error">#A33B35</color>
+</resources>
