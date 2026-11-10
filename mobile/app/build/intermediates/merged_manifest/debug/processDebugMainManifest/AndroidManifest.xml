@@ -21,7 +21,6 @@
         android:debuggable="true"
         android:extractNativeLibs="false"
         android:label="Números"
-        android:testOnly="true"
         android:theme="@style/Theme.GestionFinanzas"
         android:usesCleartextTraffic="true" >
         <activity
