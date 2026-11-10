@@ -43,3 +43,37 @@ export interface CreateTransaction {
   description: string
   occurredAt: string
 }
+
+export type PaymentFrequency = 'ONCE' | 'WEEKLY' | 'MONTHLY'
+
+export interface ScheduledPayment {
+  id: string
+  name: string
+  amount: number
+  category: string
+  nextDueDate: string
+  frequency: PaymentFrequency
+}
+
+export interface CreateScheduledPayment {
+  name: string
+  amount: number
+  category: string
+  nextDueDate: string
+  frequency: PaymentFrequency
+}
+
+export interface Goal {
+  id: string
+  name: string
+  targetAmount: number
+  savedAmount: number
+  deadline: string | null
+}
+
+export interface CreateGoal {
+  name: string
+  targetAmount: number
+  savedAmount: number
+  deadline: string
+}

@@ -43,7 +43,8 @@ Las plantillas de configuración están disponibles en
 [`frontend/.env.example`](frontend/.env.example) y
 [`frontend/.env.production.example`](frontend/.env.production.example).
 
-Backend REST para gestionar ingresos y gastos, conectado a PostgreSQL de Supabase.
+Backend REST para gestionar ingresos, gastos, pagos programados y objetivos,
+conectado a PostgreSQL de Supabase.
 
 ## Puesta en marcha
 
@@ -171,3 +172,15 @@ usuario inexistente y eliminan sus datos asociados al borrar la cuenta.
 Las categorías generales iniciales son Coche, Facturas, Gasolina, Alimentación,
 Ocio, Electrónicos y Otros. El esquema está en
 [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql).
+
+### Pagos programados y objetivos
+
+- `GET /api/v1/scheduled-payments?userId=<uuid>` lista los próximos pagos.
+- `POST /api/v1/scheduled-payments` crea un pago con `name`, `amount`,
+  `category`, `nextDueDate` (`YYYY-MM-DD`) y `frequency` (`ONCE`, `WEEKLY` o
+  `MONTHLY`).
+- `DELETE /api/v1/scheduled-payments/<id>?userId=<uuid>` elimina un pago.
+- `GET /api/v1/goals?userId=<uuid>` lista los objetivos.
+- `POST /api/v1/goals` crea un objetivo con `name`, `targetAmount`,
+  `savedAmount` y una `deadline` opcional (`YYYY-MM-DD`).
+- `DELETE /api/v1/goals/<id>?userId=<uuid>` elimina un objetivo.

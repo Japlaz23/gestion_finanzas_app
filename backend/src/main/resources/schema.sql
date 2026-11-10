@@ -39,6 +39,34 @@ create index if not exists transactions_user_occurred_at_idx
 create index if not exists transactions_user_category_idx
     on transactions (user_id, category);
 
+create table if not exists scheduled_payments (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null,
+    name varchar(120) not null,
+    amount numeric(19, 2) not null check (amount > 0),
+    category varchar(80) not null,
+    next_due_date date not null,
+    frequency varchar(20) not null check (frequency in ('ONCE', 'WEEKLY', 'MONTHLY')),
+    constraint scheduled_payments_user_fk foreign key (user_id) references users (id) on delete cascade
+);
+
+create index if not exists scheduled_payments_user_due_date_idx
+    on scheduled_payments (user_id, next_due_date);
+
+create table if not exists goals (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null,
+    name varchar(120) not null,
+    target_amount numeric(19, 2) not null check (target_amount > 0),
+    saved_amount numeric(19, 2) not null default 0 check (saved_amount >= 0),
+    deadline date,
+    constraint goals_user_fk foreign key (user_id) references users (id) on delete cascade,
+    constraint goals_saved_target_check check (saved_amount <= target_amount)
+);
+
+create index if not exists goals_user_deadline_idx
+    on goals (user_id, deadline);
+
 insert into categories (name, is_default) values
     ('Coche', true),
     ('Facturas', true),

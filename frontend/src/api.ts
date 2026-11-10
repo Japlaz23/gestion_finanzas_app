@@ -2,6 +2,10 @@ import type {
   AuthUser,
   Category,
   CreateTransaction,
+  CreateGoal,
+  CreateScheduledPayment,
+  Goal,
+  ScheduledPayment,
   Summary,
   Transaction,
 } from './types'
@@ -81,4 +85,34 @@ export function createCategory(userId: string, name: string): Promise<Category> 
 export function getSummary(userId: string, from: string, to: string): Promise<Summary> {
   const params = new URLSearchParams({ userId, from, to })
   return request(`/summary?${params.toString()}`)
+}
+
+export function getScheduledPayments(userId: string): Promise<ScheduledPayment[]> {
+  return request(`/scheduled-payments?userId=${encodeURIComponent(userId)}`)
+}
+
+export function createScheduledPayment(userId: string, payment: CreateScheduledPayment): Promise<ScheduledPayment> {
+  return request('/scheduled-payments', {
+    method: 'POST',
+    body: JSON.stringify({ ...payment, userId }),
+  })
+}
+
+export function deleteScheduledPayment(userId: string, id: string): Promise<void> {
+  return request(`/scheduled-payments/${id}?userId=${encodeURIComponent(userId)}`, { method: 'DELETE' })
+}
+
+export function getGoals(userId: string): Promise<Goal[]> {
+  return request(`/goals?userId=${encodeURIComponent(userId)}`)
+}
+
+export function createGoal(userId: string, goal: CreateGoal): Promise<Goal> {
+  return request('/goals', {
+    method: 'POST',
+    body: JSON.stringify({ ...goal, userId, deadline: goal.deadline || null }),
+  })
+}
+
+export function deleteGoal(userId: string, id: string): Promise<void> {
+  return request(`/goals/${id}?userId=${encodeURIComponent(userId)}`, { method: 'DELETE' })
 }

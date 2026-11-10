@@ -1,15 +1,21 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   createCategory,
+  createGoal,
+  createScheduledPayment,
   createTransaction,
+  deleteGoal,
+  deleteScheduledPayment,
   deleteTransaction,
   getCategories,
+  getGoals,
+  getScheduledPayments,
   getSummary,
   getTransactions,
   login,
   register,
 } from './api'
-import type { AuthUser, Category, CreateTransaction, Summary, Transaction, TransactionType } from './types'
+import type { AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionType } from './types'
 
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' })
@@ -36,13 +42,17 @@ function App() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [scheduledPayments, setScheduledPayments] = useState<ScheduledPayment[]>([])
+  const [goals, setGoals] = useState<Goal[]>([])
   const [period, setPeriod] = useState(rangeDates)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [showCategoryForm, setShowCategoryForm] = useState(false)
+  const [showPaymentForm, setShowPaymentForm] = useState(false)
+  const [showGoalForm, setShowGoalForm] = useState(false)
   const [showAllTransactions, setShowAllTransactions] = useState(false)
-  const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias'>('resumen')
+  const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos'>('resumen')
   const [transactionFilter, setTransactionFilter] = useState<'ALL' | TransactionType>('ALL')
   const [transactionSearch, setTransactionSearch] = useState('')
 
@@ -51,14 +61,18 @@ function App() {
     setLoading(true)
     setError('')
     try {
-      const [loadedTransactions, loadedCategories, loadedSummary] = await Promise.all([
+      const [loadedTransactions, loadedCategories, loadedSummary, loadedPayments, loadedGoals] = await Promise.all([
         getTransactions(userId),
         getCategories(userId),
         getSummary(userId, period.from, period.to),
+        getScheduledPayments(userId),
+        getGoals(userId),
       ])
       setTransactions(loadedTransactions)
       setCategories(loadedCategories)
       setSummary(loadedSummary)
+      setScheduledPayments(loadedPayments)
+      setGoals(loadedGoals)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'No se pudo conectar con el backend')
     } finally {
@@ -81,6 +95,8 @@ function App() {
     setTransactions([])
     setCategories([])
     setSummary(null)
+    setScheduledPayments([])
+    setGoals([])
   }
 
   async function handleTransactionSubmit(event: FormEvent<HTMLFormElement>) {
@@ -125,6 +141,55 @@ function App() {
     }
   }
 
+  async function handlePaymentSubmit(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault()
+      const form = new FormData(event.currentTarget)
+      const payload: CreateScheduledPayment = {
+        name: String(form.get('name')).trim(),
+        amount: Number(form.get('amount')),
+        category: String(form.get('category')).trim(),
+        nextDueDate: String(form.get('nextDueDate')),
+        frequency: form.get('frequency') as PaymentFrequency,
+      }
+      try {
+        await createScheduledPayment(userId, payload)
+        setShowPaymentForm(false)
+        await loadData()
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : 'No se pudo programar el pago')
+      }
+  }
+
+  async function handleGoalSubmit(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault()
+      const form = new FormData(event.currentTarget)
+      const payload: CreateGoal = {
+        name: String(form.get('name')).trim(),
+        targetAmount: Number(form.get('targetAmount')),
+        savedAmount: Number(form.get('savedAmount') || 0),
+        deadline: String(form.get('deadline') || ''),
+      }
+      try {
+        await createGoal(userId, payload)
+        setShowGoalForm(false)
+        await loadData()
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : 'No se pudo crear el objetivo')
+      }
+  }
+
+  async function handleDeletePayment(payment: ScheduledPayment) {
+      if (!window.confirm('¿Eliminar este pago programado?')) return
+      try { await deleteScheduledPayment(userId, payment.id); await loadData() }
+      catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'No se pudo eliminar el pago') }
+  }
+
+  async function handleDeleteGoal(goal: Goal) {
+      if (!window.confirm('¿Eliminar este objetivo?')) return
+      try { await deleteGoal(userId, goal.id); await loadData() }
+      catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'No se pudo eliminar el objetivo') }
+  }
+
   const expenseCategories = useMemo(
     () => (summary?.byCategory ?? []).filter((item) => item.type === 'EXPENSE'),
     [summary],
@@ -151,6 +216,8 @@ function App() {
           <button className={`nav-item ${activeSection === 'resumen' ? 'active' : ''}`} onClick={() => setActiveSection('resumen')}><span>◈</span> Resumen</button>
           <button className={`nav-item ${activeSection === 'movimientos' ? 'active' : ''}`} onClick={() => setActiveSection('movimientos')}><span>↕</span> Movimientos</button>
           <button className={`nav-item ${activeSection === 'categorias' ? 'active' : ''}`} onClick={() => setActiveSection('categorias')}><span>⊞</span> Categorías</button>
+          <button className={`nav-item ${activeSection === 'pagos' ? 'active' : ''}`} onClick={() => setActiveSection('pagos')}><span>◷</span> Pagos programados</button>
+          <button className={`nav-item ${activeSection === 'objetivos' ? 'active' : ''}`} onClick={() => setActiveSection('objetivos')}><span>◎</span> Objetivos</button>
         </nav>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon">✦</span><strong>Pequeños pasos</strong><p>Registrar tus gastos es el primer paso para tener el control.</p></div>
@@ -160,7 +227,7 @@ function App() {
 
       <main className="content">
         <header className="topbar">
-          <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : 'Resumen'}</h1></div>
+          <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : activeSection === 'pagos' ? 'Pagos programados' : activeSection === 'objetivos' ? 'Objetivos' : 'Resumen'}</h1></div>
           <div className="header-actions">
             <div className="user-field"><span>Sesión iniciada</span><strong>{user.name}</strong></div>
             <button className="primary-button" onClick={() => setShowForm(true)}>+ Añadir movimiento</button>
@@ -190,6 +257,8 @@ function App() {
             <button className="quick-action" onClick={() => setShowForm(true)}><span className="action-icon purple">＋</span><span><strong>Registrar gasto</strong><small>Añade una nueva salida</small></span><b>›</b></button>
             <button className="quick-action" onClick={() => setShowForm(true)}><span className="action-icon green">↗</span><span><strong>Registrar ingreso</strong><small>Actualiza tus entradas</small></span><b>›</b></button>
             <button className="quick-action" onClick={() => setShowCategoryForm(true)}><span className="action-icon yellow">⊞</span><span><strong>Nueva categoría</strong><small>Personaliza tus gastos</small></span><b>›</b></button>
+            <button className="quick-action" onClick={() => setShowPaymentForm(true)}><span className="action-icon purple">◷</span><span><strong>Programar pago</strong><small>No olvides tus recibos</small></span><b>›</b></button>
+            <button className="quick-action" onClick={() => setShowGoalForm(true)}><span className="action-icon green">◎</span><span><strong>Crear objetivo</strong><small>Planifica tus metas</small></span><b>›</b></button>
           </div>
         </section>}
 
@@ -224,11 +293,23 @@ function App() {
           <div className="category-chips">{categories.map((category) => <span className={category.defaultCategory ? 'category-chip' : 'category-chip custom'} key={category.id}>{category.name}</span>)}</div>
         </section>}
 
+        {activeSection === 'pagos' && <section className="panel transactions-page">
+          <div className="section-intro"><div><h2>Pagos programados</h2><p>Ten control de tus próximos recibos y pagos recurrentes.</p></div><button className="primary-button" onClick={() => setShowPaymentForm(true)}>+ Programar pago</button></div>
+          {scheduledPayments.length === 0 ? <EmptyState text="Aún no tienes pagos programados." /> : <div className="transaction-list">{scheduledPayments.map((payment) => <div className="transaction-row" key={payment.id}><span className="transaction-icon expense">◷</span><div className="transaction-name"><strong>{payment.name}</strong><small>{payment.category} · {new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(new Date(`${payment.nextDueDate}T12:00:00`))} · {payment.frequency === 'ONCE' ? 'Una vez' : payment.frequency === 'WEEKLY' ? 'Semanal' : 'Mensual'}</small></div><strong className="amount expense">{money.format(payment.amount)}</strong><button className="delete-button" title="Eliminar" onClick={() => void handleDeletePayment(payment)}>×</button></div>)}</div>}
+        </section>}
+
+        {activeSection === 'objetivos' && <section className="panel transactions-page">
+          <div className="section-intro"><div><h2>Tus objetivos</h2><p>Ahorra con una meta clara y mide tu progreso.</p></div><button className="primary-button" onClick={() => setShowGoalForm(true)}>+ Crear objetivo</button></div>
+          {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><button className="delete-button" onClick={() => void handleDeleteGoal(goal)}>×</button></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
+        </section>}
+
         <footer>Modo de pruebas · Conectado a <code>localhost:8080</code></footer>
       </main>
 
       {showForm && <TransactionModal categories={categories} onClose={() => setShowForm(false)} onSubmit={handleTransactionSubmit} />}
       {showCategoryForm && <Modal title="Nueva categoría" onClose={() => setShowCategoryForm(false)}><form className="modal-form" onSubmit={(event) => void handleCategorySubmit(event)}><label>Nombre de la categoría<input name="name" maxLength={80} required autoFocus placeholder="Ej. Viajes" /></label><button className="primary-button full" type="submit">Crear categoría</button></form></Modal>}
+      {showPaymentForm && <PaymentModal categories={categories} onClose={() => setShowPaymentForm(false)} onSubmit={handlePaymentSubmit} />}
+      {showGoalForm && <GoalModal onClose={() => setShowGoalForm(false)} onSubmit={handleGoalSubmit} />}
     </div>
   )
 }
@@ -294,6 +375,25 @@ function TransactionModal({ categories, onClose, onSubmit }: { categories: Categ
       <button className="primary-button full" type="submit">{type === 'INCOME' ? 'Guardar ingreso' : 'Guardar gasto'}</button>
     </form>
   </Modal>
+}
+
+function PaymentModal({ categories, onClose, onSubmit }: { categories: Category[]; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
+  return <Modal title="Programar pago" onClose={onClose}><form className="modal-form" onSubmit={(event) => void onSubmit(event)}>
+    <label>Nombre del pago<input name="name" maxLength={120} required autoFocus placeholder="Ej. Alquiler" /></label>
+    <div className="form-grid"><label>Importe (€)<input name="amount" type="number" min="0.01" step="0.01" required /></label><label>Próxima fecha<input name="nextDueDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></label></div>
+    <label>Categoría<select name="category" required>{categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}</select></label>
+    <label>Frecuencia<select name="frequency" defaultValue="MONTHLY"><option value="ONCE">Una vez</option><option value="WEEKLY">Semanal</option><option value="MONTHLY">Mensual</option></select></label>
+    <button className="primary-button full" type="submit">Programar pago</button>
+  </form></Modal>
+}
+
+function GoalModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
+  return <Modal title="Crear objetivo" onClose={onClose}><form className="modal-form" onSubmit={(event) => void onSubmit(event)}>
+    <label>Nombre del objetivo<input name="name" maxLength={120} required autoFocus placeholder="Ej. Viaje de verano" /></label>
+    <div className="form-grid"><label>Importe objetivo (€)<input name="targetAmount" type="number" min="0.01" step="0.01" required /></label><label>Ahorrado (€)<input name="savedAmount" type="number" min="0" step="0.01" defaultValue="0" /></label></div>
+    <label>Fecha límite (opcional)<input name="deadline" type="date" /></label>
+    <button className="primary-button full" type="submit">Crear objetivo</button>
+  </form></Modal>
 }
 
 function EmptyState({ text }: { text: string }) {
