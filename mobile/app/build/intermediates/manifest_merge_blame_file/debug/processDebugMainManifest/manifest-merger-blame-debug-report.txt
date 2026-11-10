@@ -9,104 +9,103 @@
 9        android:targetSdkVersion="35" />
 10
 11    <uses-permission android:name="android.permission.INTERNET" />
-11-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:2:5-67
-11-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:2:22-64
+11-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:2:5-67
+11-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:2:22-64
 12
 13    <permission
-13-->[androidx.core:core:1.13.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\02ce091e428daad6495ca76c09d00dba\transformed\core-1.13.0\AndroidManifest.xml:22:5-24:47
+13-->[androidx.core:core:1.13.0] /home/dam2a/.gradle/caches/9.6.0/transforms/02ce091e428daad6495ca76c09d00dba/transformed/core-1.13.0/AndroidManifest.xml:22:5-24:47
 14        android:name="com.gestionfinanzas.mobile.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-14-->[androidx.core:core:1.13.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\02ce091e428daad6495ca76c09d00dba\transformed\core-1.13.0\AndroidManifest.xml:23:9-81
+14-->[androidx.core:core:1.13.0] /home/dam2a/.gradle/caches/9.6.0/transforms/02ce091e428daad6495ca76c09d00dba/transformed/core-1.13.0/AndroidManifest.xml:23:9-81
 15        android:protectionLevel="signature" />
-15-->[androidx.core:core:1.13.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\02ce091e428daad6495ca76c09d00dba\transformed\core-1.13.0\AndroidManifest.xml:24:9-44
+15-->[androidx.core:core:1.13.0] /home/dam2a/.gradle/caches/9.6.0/transforms/02ce091e428daad6495ca76c09d00dba/transformed/core-1.13.0/AndroidManifest.xml:24:9-44
 16
 17    <uses-permission android:name="com.gestionfinanzas.mobile.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
-17-->[androidx.core:core:1.13.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\02ce091e428daad6495ca76c09d00dba\transformed\core-1.13.0\AndroidManifest.xml:26:5-97
-17-->[androidx.core:core:1.13.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\02ce091e428daad6495ca76c09d00dba\transformed\core-1.13.0\AndroidManifest.xml:26:22-94
+17-->[androidx.core:core:1.13.0] /home/dam2a/.gradle/caches/9.6.0/transforms/02ce091e428daad6495ca76c09d00dba/transformed/core-1.13.0/AndroidManifest.xml:26:5-97
+17-->[androidx.core:core:1.13.0] /home/dam2a/.gradle/caches/9.6.0/transforms/02ce091e428daad6495ca76c09d00dba/transformed/core-1.13.0/AndroidManifest.xml:26:22-94
 18
 19    <application
-19-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:3:5-15:19
+19-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:3:5-15:19
 20        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
-20-->[androidx.core:core:1.13.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\02ce091e428daad6495ca76c09d00dba\transformed\core-1.13.0\AndroidManifest.xml:28:18-86
+20-->[androidx.core:core:1.13.0] /home/dam2a/.gradle/caches/9.6.0/transforms/02ce091e428daad6495ca76c09d00dba/transformed/core-1.13.0/AndroidManifest.xml:28:18-86
 21        android:debuggable="true"
 22        android:extractNativeLibs="false"
 23        android:label="Números"
-23-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:5:9-32
-24        android:testOnly="true"
-25        android:theme="@style/Theme.GestionFinanzas"
-25-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:4:9-53
-26        android:usesCleartextTraffic="true" >
-26-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:6:9-44
-27        <activity
-27-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:7:9-14:20
-28            android:name="com.gestionfinanzas.mobile.MainActivity"
-28-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:8:13-41
-29            android:exported="true" >
-29-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:9:13-36
-30            <intent-filter>
-30-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:10:13-13:29
-31                <action android:name="android.intent.action.MAIN" />
-31-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:11:17-69
-31-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:11:25-66
-32
-33                <category android:name="android.intent.category.LAUNCHER" />
-33-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:12:17-77
-33-->D:\gestion_finanzas_app\mobile\app\src\main\AndroidManifest.xml:12:27-74
-34            </intent-filter>
-35        </activity>
-36
-37        <provider
-37-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:24:9-32:20
-38            android:name="androidx.startup.InitializationProvider"
-38-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:25:13-67
-39            android:authorities="com.gestionfinanzas.mobile.androidx-startup"
-39-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:26:13-68
-40            android:exported="false" >
-40-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:27:13-37
-41            <meta-data
-41-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:29:13-31:52
-42                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
-42-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:30:17-85
-43                android:value="androidx.startup" />
-43-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:31:17-49
-44        </provider>
-45
-46        <receiver
-46-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:34:9-52:20
-47            android:name="androidx.profileinstaller.ProfileInstallReceiver"
-47-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:35:13-76
-48            android:directBootAware="false"
-48-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:36:13-44
-49            android:enabled="true"
-49-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:37:13-35
-50            android:exported="true"
-50-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:38:13-36
-51            android:permission="android.permission.DUMP" >
-51-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:39:13-57
-52            <intent-filter>
-52-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:40:13-42:29
-53                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
-53-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:17-91
-53-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:25-88
-54            </intent-filter>
-55            <intent-filter>
-55-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:43:13-45:29
-56                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
-56-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:17-85
-56-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:25-82
-57            </intent-filter>
-58            <intent-filter>
-58-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:46:13-48:29
-59                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
-59-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:17-88
-59-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:25-85
-60            </intent-filter>
-61            <intent-filter>
-61-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:49:13-51:29
-62                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
-62-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:17-95
-62-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\esaul\.gradle\caches\9.6.0\transforms\03a30b13500cd78ec73528eeda045c25\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:25-92
-63            </intent-filter>
-64        </receiver>
-65    </application>
-66
-67</manifest>
+23-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:5:9-32
+24        android:theme="@style/Theme.GestionFinanzas"
+24-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:4:9-53
+25        android:usesCleartextTraffic="true" >
+25-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:6:9-44
+26        <activity
+26-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:7:9-14:20
+27            android:name="com.gestionfinanzas.mobile.MainActivity"
+27-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:8:13-41
+28            android:exported="true" >
+28-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:9:13-36
+29            <intent-filter>
+29-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:10:13-13:29
+30                <action android:name="android.intent.action.MAIN" />
+30-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:11:17-69
+30-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:11:25-66
+31
+32                <category android:name="android.intent.category.LAUNCHER" />
+32-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:12:17-77
+32-->/home/dam2a/gestion_finanzas_app/mobile/app/src/main/AndroidManifest.xml:12:27-74
+33            </intent-filter>
+34        </activity>
+35
+36        <provider
+36-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:24:9-32:20
+37            android:name="androidx.startup.InitializationProvider"
+37-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:25:13-67
+38            android:authorities="com.gestionfinanzas.mobile.androidx-startup"
+38-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:26:13-68
+39            android:exported="false" >
+39-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:27:13-37
+40            <meta-data
+40-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:29:13-31:52
+41                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+41-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:30:17-85
+42                android:value="androidx.startup" />
+42-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:31:17-49
+43        </provider>
+44
+45        <receiver
+45-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:34:9-52:20
+46            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+46-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:35:13-76
+47            android:directBootAware="false"
+47-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:36:13-44
+48            android:enabled="true"
+48-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:37:13-35
+49            android:exported="true"
+49-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:38:13-36
+50            android:permission="android.permission.DUMP" >
+50-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:39:13-57
+51            <intent-filter>
+51-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:40:13-42:29
+52                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+52-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:17-91
+52-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:25-88
+53            </intent-filter>
+54            <intent-filter>
+54-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:43:13-45:29
+55                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+55-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:17-85
+55-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:25-82
+56            </intent-filter>
+57            <intent-filter>
+57-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:46:13-48:29
+58                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+58-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:17-88
+58-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:25-85
+59            </intent-filter>
+60            <intent-filter>
+60-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:49:13-51:29
+61                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+61-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:17-95
+61-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/dam2a/.gradle/caches/9.6.0/transforms/03a30b13500cd78ec73528eeda045c25/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:25-92
+62            </intent-filter>
+63        </receiver>
+64    </application>
+65
+66</manifest>
