@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { sileo } from 'sileo'
 import {
   createCategory,
   createGoal,
@@ -19,6 +20,10 @@ import type { AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTran
 
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' })
+
+function errorMessage(requestError: unknown, fallback: string) {
+  return requestError instanceof Error ? requestError.message : fallback
+}
 
 function rangeDates() {
   const now = new Date()
@@ -125,8 +130,12 @@ function App() {
       await createTransaction(userId, payload)
       setShowForm(false)
       await loadData()
+      sileo.success({
+        title: payload.type === 'INCOME' ? 'Ingreso registrado' : 'Gasto registrado',
+        description: `${money.format(payload.amount)} · ${payload.category}`,
+      })
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'No se pudo guardar el movimiento')
+      sileo.error({ title: 'No se pudo guardar el movimiento', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
     }
   }
 
@@ -138,8 +147,9 @@ function App() {
       await createCategory(userId, name)
       setShowCategoryForm(false)
       await loadData()
+      sileo.success({ title: 'Categoría creada', description: `Se ha añadido “${name}”.` })
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'No se pudo crear la categoría')
+      sileo.error({ title: 'No se pudo crear la categoría', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
     }
   }
 
@@ -148,8 +158,9 @@ function App() {
     try {
       await deleteTransaction(userId, transaction.id)
       await loadData()
+      sileo.success({ title: 'Movimiento eliminado' })
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'No se pudo eliminar el movimiento')
+      sileo.error({ title: 'No se pudo eliminar el movimiento', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
     }
   }
 
@@ -167,8 +178,9 @@ function App() {
         await createScheduledPayment(userId, payload)
         setShowPaymentForm(false)
         await loadData()
+        sileo.success({ title: 'Pago programado', description: `“${payload.name}” se ha guardado correctamente.` })
       } catch (requestError) {
-        setError(requestError instanceof Error ? requestError.message : 'No se pudo programar el pago')
+        sileo.error({ title: 'No se pudo programar el pago', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
       }
   }
 
@@ -185,21 +197,32 @@ function App() {
         await createGoal(userId, payload)
         setShowGoalForm(false)
         await loadData()
+        sileo.success({ title: 'Objetivo creado', description: `“${payload.name}” ya está en tu lista.` })
       } catch (requestError) {
-        setError(requestError instanceof Error ? requestError.message : 'No se pudo crear el objetivo')
+        sileo.error({ title: 'No se pudo crear el objetivo', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
       }
   }
 
   async function handleDeletePayment(payment: ScheduledPayment) {
       if (!window.confirm('¿Eliminar este pago programado?')) return
-      try { await deleteScheduledPayment(userId, payment.id); await loadData() }
-      catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'No se pudo eliminar el pago') }
+      try {
+        await deleteScheduledPayment(userId, payment.id)
+        await loadData()
+        sileo.success({ title: 'Pago eliminado' })
+      } catch (requestError) {
+        sileo.error({ title: 'No se pudo eliminar el pago', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
+      }
   }
 
   async function handleDeleteGoal(goal: Goal) {
       if (!window.confirm('¿Eliminar este objetivo?')) return
-      try { await deleteGoal(userId, goal.id); await loadData() }
-      catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'No se pudo eliminar el objetivo') }
+      try {
+        await deleteGoal(userId, goal.id)
+        await loadData()
+        sileo.success({ title: 'Objetivo eliminado' })
+      } catch (requestError) {
+        sileo.error({ title: 'No se pudo eliminar el objetivo', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
+      }
   }
 
   const expenseCategories = useMemo(
