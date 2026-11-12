@@ -1,5 +1,13 @@
 [
     {
+        "merged": "com.gestionfinanzas.mobile.app-debug-20:/drawable_bg_primary_button.xml.flat",
+        "source": "com.gestionfinanzas.mobile.app-main-22:/drawable/bg_primary_button.xml"
+    },
+    {
+        "merged": "com.gestionfinanzas.mobile.app-debug-20:/drawable_bg_panel.xml.flat",
+        "source": "com.gestionfinanzas.mobile.app-main-22:/drawable/bg_panel.xml"
+    },
+    {
         "merged": "com.gestionfinanzas.mobile.app-debug-20:/layout_auth_screen.xml.flat",
         "source": "com.gestionfinanzas.mobile.app-main-22:/layout/auth_screen.xml"
     },

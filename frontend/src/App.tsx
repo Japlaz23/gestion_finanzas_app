@@ -48,6 +48,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [transactionFormType, setTransactionFormType] = useState<TransactionType | null>(null)
   const [showCategoryForm, setShowCategoryForm] = useState(false)
   const [showPaymentForm, setShowPaymentForm] = useState(false)
   const [showGoalForm, setShowGoalForm] = useState(false)
@@ -103,6 +104,11 @@ function App() {
     setSummary(null)
     setScheduledPayments([])
     setGoals([])
+  }
+
+  function openTransactionForm(type?: TransactionType) {
+    setTransactionFormType(type ?? null)
+    setShowForm(true)
   }
 
   async function handleTransactionSubmit(event: FormEvent<HTMLFormElement>) {
@@ -237,7 +243,7 @@ function App() {
           <div className="header-actions">
             <div className="user-field"><span>Sesión iniciada</span><strong>{user.name}</strong></div>
             <button className="theme-toggle" onClick={() => setDarkMode((current) => !current)} aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>{darkMode ? '☀ Claro' : '☾ Oscuro'}</button>
-            <button className="primary-button" onClick={() => setShowForm(true)}>+ Añadir movimiento</button>
+            <button className="primary-button" onClick={() => openTransactionForm()}>+ Añadir movimiento</button>
           </div>
         </header>
 
@@ -261,8 +267,8 @@ function App() {
           </div>
           <div className="panel quick-panel">
             <div className="panel-heading"><div><h2>Acciones rápidas</h2><p>Gestiona tu información</p></div><span className="panel-icon">✦</span></div>
-            <button className="quick-action" onClick={() => setShowForm(true)}><span className="action-icon purple">＋</span><span><strong>Registrar gasto</strong><small>Añade una nueva salida</small></span><b>›</b></button>
-            <button className="quick-action" onClick={() => setShowForm(true)}><span className="action-icon green">↗</span><span><strong>Registrar ingreso</strong><small>Actualiza tus entradas</small></span><b>›</b></button>
+            <button className="quick-action" onClick={() => openTransactionForm('EXPENSE')}><span className="action-icon purple">＋</span><span><strong>Registrar gasto</strong><small>Añade una nueva salida</small></span><b>›</b></button>
+            <button className="quick-action" onClick={() => openTransactionForm('INCOME')}><span className="action-icon green">↗</span><span><strong>Registrar ingreso</strong><small>Actualiza tus entradas</small></span><b>›</b></button>
             <button className="quick-action" onClick={() => setShowCategoryForm(true)}><span className="action-icon yellow">⊞</span><span><strong>Nueva categoría</strong><small>Personaliza tus gastos</small></span><b>›</b></button>
             <button className="quick-action" onClick={() => setShowPaymentForm(true)}><span className="action-icon purple">◷</span><span><strong>Programar pago</strong><small>No olvides tus recibos</small></span><b>›</b></button>
             <button className="quick-action" onClick={() => setShowGoalForm(true)}><span className="action-icon green">◎</span><span><strong>Crear objetivo</strong><small>Planifica tus metas</small></span><b>›</b></button>
@@ -270,7 +276,7 @@ function App() {
         </section>}
 
         {activeSection === 'resumen' && <section className="panel transactions-panel" id="movimientos">
-          <div className="panel-heading"><div><h2>Movimientos</h2><p>Consulta y gestiona todas tus operaciones</p></div><button className="text-button" onClick={() => setShowForm(true)}>Añadir <span>＋</span></button></div>
+          <div className="panel-heading"><div><h2>Movimientos</h2><p>Consulta y gestiona todas tus operaciones</p></div><button className="text-button" onClick={() => openTransactionForm()}>Añadir <span>＋</span></button></div>
           {transactions.length === 0 && !loading ? <EmptyState text="Todavía no tienes movimientos registrados." /> : <div className="transaction-list">{transactions.slice(0, showAllTransactions ? undefined : 6).map((transaction) => <div className="transaction-row" key={transaction.id}><span className={`transaction-icon ${transaction.type.toLowerCase()}`}>{transaction.type === 'INCOME' ? '↗' : '↘'}</span><div className="transaction-name"><strong>{transaction.description || transaction.category}</strong><small>{transaction.category} · {dateFormatter.format(new Date(transaction.occurredAt))}</small></div><strong className={`amount ${transaction.type.toLowerCase()}`}>{transaction.type === 'INCOME' ? '+' : '-'}{money.format(transaction.amount)}</strong><button className="delete-button" title="Eliminar" onClick={() => void handleDelete(transaction)}>×</button></div>)}</div>}
           {transactions.length > 6 && <button className="text-button list-toggle" onClick={() => setShowAllTransactions((current) => !current)}>{showAllTransactions ? 'Mostrar menos' : `Ver todos (${transactions.length})`} <span>{showAllTransactions ? '↑' : '→'}</span></button>}
         </section>}
@@ -282,7 +288,7 @@ function App() {
         </section>}
 
         {activeSection === 'movimientos' && <section className="panel transactions-page">
-          <div className="section-intro"><div><h2>Todos tus movimientos</h2><p>Revisa, busca y gestiona tus ingresos y gastos.</p></div><button className="primary-button" onClick={() => setShowForm(true)}>+ Añadir movimiento</button></div>
+          <div className="section-intro"><div><h2>Todos tus movimientos</h2><p>Revisa, busca y gestiona tus ingresos y gastos.</p></div><button className="primary-button" onClick={() => openTransactionForm()}>+ Añadir movimiento</button></div>
           <div className="transaction-toolbar">
             <input aria-label="Buscar movimientos" placeholder="Buscar por descripción o categoría" value={transactionSearch} onChange={(event) => setTransactionSearch(event.target.value)} />
             <div className="filter-buttons">
@@ -313,7 +319,7 @@ function App() {
         <footer>Modo de pruebas · Conectado a <code>localhost:8080</code></footer>
       </main>
 
-      {showForm && <TransactionModal categories={categories} onClose={() => setShowForm(false)} onSubmit={handleTransactionSubmit} />}
+      {showForm && <TransactionModal categories={categories} initialType={transactionFormType ?? undefined} fixedType={transactionFormType !== null} onClose={() => setShowForm(false)} onSubmit={handleTransactionSubmit} />}
       {showCategoryForm && <Modal title="Nueva categoría" onClose={() => setShowCategoryForm(false)}><form className="modal-form" onSubmit={(event) => void handleCategorySubmit(event)}><label>Nombre de la categoría<input name="name" maxLength={80} required autoFocus placeholder="Ej. Viajes" /></label><button className="primary-button full" type="submit">Crear categoría</button></form></Modal>}
       {showPaymentForm && <PaymentModal categories={categories} onClose={() => setShowPaymentForm(false)} onSubmit={handlePaymentSubmit} />}
       {showGoalForm && <GoalModal onClose={() => setShowGoalForm(false)} onSubmit={handleGoalSubmit} />}
@@ -368,14 +374,14 @@ function CategoryChart({ items }: { items: Summary['byCategory'] }) {
   </div>
 }
 
-function TransactionModal({ categories, onClose, onSubmit }: { categories: Category[]; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
-  const [type, setType] = useState<TransactionType>('EXPENSE')
+function TransactionModal({ categories, initialType, fixedType, onClose, onSubmit }: { categories: Category[]; initialType?: TransactionType; fixedType?: boolean; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
+  const [type, setType] = useState<TransactionType>(initialType ?? 'EXPENSE')
   const incomeCategories = ['Salario', 'Freelance', 'Inversiones', 'Otros ingresos']
   const options = type === 'INCOME' ? incomeCategories : categories.map((category) => category.name)
 
-  return <Modal title={type === 'INCOME' ? 'Añadir ingreso' : 'Añadir gasto'} onClose={onClose}>
+  return <Modal title={fixedType ? (type === 'INCOME' ? 'Registrar ingreso' : 'Registrar gasto') : (type === 'INCOME' ? 'Añadir ingreso' : 'Añadir gasto')} onClose={onClose}>
     <form className={`modal-form transaction-form ${type.toLowerCase()}`} onSubmit={(event) => void onSubmit(event)}>
-      <label>Tipo<select name="type" value={type} onChange={(event) => setType(event.target.value as TransactionType)}><option value="EXPENSE">Gasto</option><option value="INCOME">Ingreso</option></select></label>
+      {fixedType ? <input type="hidden" name="type" value={type} /> : <label>Tipo<select name="type" value={type} onChange={(event) => setType(event.target.value as TransactionType)}><option value="EXPENSE">Gasto</option><option value="INCOME">Ingreso</option></select></label>}
       <div className="form-grid"><label>Importe (€)<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0,00" /></label><label>Fecha<input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></label></div>
       <label>{type === 'INCOME' ? 'Origen del ingreso' : 'Categoría'}<select name="category" required>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
       <label>Descripción<input name="description" maxLength={255} placeholder={type === 'INCOME' ? 'Ej. Nómina mensual' : 'Ej. Compra semanal'} /></label>
