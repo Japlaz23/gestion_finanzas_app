@@ -44,4 +44,11 @@ public class Goal {
     public BigDecimal getTargetAmount() { return targetAmount; }
     public BigDecimal getSavedAmount() { return savedAmount; }
     public LocalDate getDeadline() { return deadline; }
+
+    public void update(String name, BigDecimal targetAmount, BigDecimal savedAmount, LocalDate deadline) {
+        this.name = name;
+        this.targetAmount = targetAmount;
+        this.savedAmount = savedAmount;
+        this.deadline = deadline;
+    }
 }

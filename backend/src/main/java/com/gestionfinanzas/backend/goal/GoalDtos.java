@@ -20,6 +20,13 @@ public final class GoalDtos {
             LocalDate deadline) {
     }
 
+    public record UpdateRequest(
+            @NotBlank @Size(max = 120) String name,
+            @NotNull @DecimalMin("0.01") BigDecimal targetAmount,
+            @NotNull @DecimalMin("0.00") BigDecimal savedAmount,
+            LocalDate deadline) {
+    }
+
     public record Response(UUID id, String name, BigDecimal targetAmount, BigDecimal savedAmount,
                            LocalDate deadline) {
         static Response from(Goal goal) {

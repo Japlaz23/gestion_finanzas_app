@@ -39,4 +39,16 @@ public class GoalService {
     public void delete(UUID userId, UUID id) {
         repository.findById(id).filter(item -> item.getUserId().equals(userId)).ifPresent(repository::delete);
     }
+
+    @Transactional
+    public GoalDtos.Response update(UUID userId, UUID id, GoalDtos.UpdateRequest request) {
+        Goal goal = repository.findById(id)
+                .filter(item -> item.getUserId().equals(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Objetivo no encontrado"));
+        if (request.savedAmount().compareTo(request.targetAmount()) > 0) {
+            throw new IllegalArgumentException("La cantidad disponible no puede superar el importe objetivo");
+        }
+        goal.update(request.name().trim(), request.targetAmount(), request.savedAmount(), request.deadline());
+        return GoalDtos.Response.from(repository.save(goal));
+    }
 }

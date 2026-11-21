@@ -77,3 +77,10 @@ export interface CreateGoal {
   savedAmount: number
   deadline: string
 }
+
+export interface UpdateGoal {
+  name: string
+  targetAmount: number
+  savedAmount: number
+  deadline: string
+}

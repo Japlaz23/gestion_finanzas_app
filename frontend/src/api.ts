@@ -8,6 +8,7 @@ import type {
   ScheduledPayment,
   Summary,
   Transaction,
+  UpdateGoal,
 } from './types'
 
 const API_URL = (
@@ -115,4 +116,11 @@ export function createGoal(userId: string, goal: CreateGoal): Promise<Goal> {
 
 export function deleteGoal(userId: string, id: string): Promise<void> {
   return request(`/goals/${id}?userId=${encodeURIComponent(userId)}`, { method: 'DELETE' })
+}
+
+export function updateGoal(userId: string, id: string, goal: UpdateGoal): Promise<Goal> {
+  return request(`/goals/${id}?userId=${encodeURIComponent(userId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ ...goal, deadline: goal.deadline || null }),
+  })
 }

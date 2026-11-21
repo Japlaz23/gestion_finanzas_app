@@ -15,8 +15,9 @@ import {
   getTransactions,
   login,
   register,
+  updateGoal,
 } from './api'
-import type { AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionType } from './types'
+import type { AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionType, UpdateGoal } from './types'
 
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' })
@@ -57,6 +58,7 @@ function App() {
   const [showCategoryForm, setShowCategoryForm] = useState(false)
   const [showPaymentForm, setShowPaymentForm] = useState(false)
   const [showGoalForm, setShowGoalForm] = useState(false)
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [showAllTransactions, setShowAllTransactions] = useState(false)
   const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos'>('resumen')
   const [transactionFilter, setTransactionFilter] = useState<'ALL' | TransactionType>('ALL')
@@ -203,6 +205,26 @@ function App() {
       }
   }
 
+  async function handleGoalUpdate(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault()
+      if (!editingGoal) return
+      const form = new FormData(event.currentTarget)
+      const payload: UpdateGoal = {
+        name: String(form.get('name')).trim(),
+        targetAmount: Number(form.get('targetAmount')),
+        savedAmount: Number(form.get('savedAmount') || 0),
+        deadline: String(form.get('deadline') || ''),
+      }
+      try {
+        await updateGoal(userId, editingGoal.id, payload)
+        setEditingGoal(null)
+        await loadData()
+        sileo.success({ title: 'Objetivo actualizado', description: `“${payload.name}” se ha guardado correctamente.` })
+      } catch (requestError) {
+        sileo.error({ title: 'No se pudo editar el objetivo', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
+      }
+  }
+
   async function handleDeletePayment(payment: ScheduledPayment) {
       if (!window.confirm('¿Eliminar este pago programado?')) return
       try {
@@ -336,7 +358,7 @@ function App() {
 
         {activeSection === 'objetivos' && <section className="panel transactions-page">
           <div className="section-intro"><div><h2>Tus objetivos</h2><p>Ahorra con una meta clara y mide tu progreso.</p></div><button className="primary-button" onClick={() => setShowGoalForm(true)}>+ Crear objetivo</button></div>
-          {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><button className="delete-button" onClick={() => void handleDeleteGoal(goal)}>×</button></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
+          {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><div className="goal-actions"><button className="edit-button" onClick={() => setEditingGoal(goal)}>Editar</button><button className="delete-button" title="Eliminar" onClick={() => void handleDeleteGoal(goal)}>×</button></div></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
         </section>}
 
         <footer>Modo de pruebas · Conectado a <code>localhost:8080</code></footer>
@@ -346,6 +368,7 @@ function App() {
       {showCategoryForm && <Modal title="Nueva categoría" onClose={() => setShowCategoryForm(false)}><form className="modal-form" onSubmit={(event) => void handleCategorySubmit(event)}><label>Nombre de la categoría<input name="name" maxLength={80} required autoFocus placeholder="Ej. Viajes" /></label><button className="primary-button full" type="submit">Crear categoría</button></form></Modal>}
       {showPaymentForm && <PaymentModal categories={categories} onClose={() => setShowPaymentForm(false)} onSubmit={handlePaymentSubmit} />}
       {showGoalForm && <GoalModal onClose={() => setShowGoalForm(false)} onSubmit={handleGoalSubmit} />}
+      {editingGoal && <GoalModal goal={editingGoal} onClose={() => setEditingGoal(null)} onSubmit={handleGoalUpdate} />}
     </div>
   )
 }
@@ -423,12 +446,12 @@ function PaymentModal({ categories, onClose, onSubmit }: { categories: Category[
   </form></Modal>
 }
 
-function GoalModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
-  return <Modal title="Crear objetivo" onClose={onClose}><form className="modal-form" onSubmit={(event) => void onSubmit(event)}>
-    <label>Nombre del objetivo<input name="name" maxLength={120} required autoFocus placeholder="Ej. Viaje de verano" /></label>
-    <div className="form-grid"><label>Importe objetivo (€)<input name="targetAmount" type="number" min="0.01" step="0.01" required /></label><label>Ahorrado (€)<input name="savedAmount" type="number" min="0" step="0.01" defaultValue="0" /></label></div>
-    <label>Fecha límite (opcional)<input name="deadline" type="date" /></label>
-    <button className="primary-button full" type="submit">Crear objetivo</button>
+function GoalModal({ goal, onClose, onSubmit }: { goal?: Goal; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
+  return <Modal title={goal ? 'Editar objetivo' : 'Crear objetivo'} onClose={onClose}><form className="modal-form" onSubmit={(event) => void onSubmit(event)}>
+    <label>Nombre del objetivo<input name="name" maxLength={120} required autoFocus placeholder="Ej. Viaje de verano" defaultValue={goal?.name ?? ''} /></label>
+    <div className="form-grid"><label>Importe objetivo (€)<input name="targetAmount" type="number" min="0.01" step="0.01" required defaultValue={goal?.targetAmount} /></label><label>{goal ? 'Cantidad disponible / ahorrada (€)' : 'Ahorrado (€)'}<input name="savedAmount" type="number" min="0" step="0.01" defaultValue={goal?.savedAmount ?? 0} /></label></div>
+    <label>Fecha límite (opcional)<input name="deadline" type="date" defaultValue={goal?.deadline ?? ''} /></label>
+    <button className="primary-button full" type="submit">{goal ? 'Guardar cambios' : 'Crear objetivo'}</button>
   </form></Modal>
 }
 
