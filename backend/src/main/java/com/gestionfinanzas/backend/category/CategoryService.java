@@ -24,12 +24,12 @@ public class CategoryService {
     }
 
     @Transactional
-    public CategoryDtos.Response create(CategoryDtos.CreateRequest request) {
+    public CategoryDtos.Response create(UUID userId, CategoryDtos.CreateRequest request) {
         String name = request.name().trim();
-        if (repository.existsByNameIgnoreCaseAndUserId(name, request.userId())) {
+        if (repository.existsByNameIgnoreCaseAndUserId(name, userId)) {
             throw new DuplicateCategoryException(name);
         }
-        return CategoryDtos.Response.from(repository.save(new Category(request.userId(), name, false)));
+        return CategoryDtos.Response.from(repository.save(new Category(userId, name, false)));
     }
 
     @Transactional

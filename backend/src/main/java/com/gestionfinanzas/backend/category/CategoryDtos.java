@@ -10,7 +10,6 @@ public final class CategoryDtos {
     }
 
     public record CreateRequest(
-            @NotNull UUID userId,
             @jakarta.validation.constraints.NotBlank @Size(max = 80) String name) {
     }
 

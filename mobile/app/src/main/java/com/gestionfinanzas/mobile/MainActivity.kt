@@ -15,13 +15,29 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
+import retrofit2.HttpException
 import retrofit2.converter.gson.GsonConverterFactory
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
+private object SessionAuth {
+    @Volatile
+    var accessToken: String? = null
+}
+
 private val api: FinanceApi = Retrofit.Builder()
     .baseUrl(BuildConfig.API_BASE_URL)
+    .client(OkHttpClient.Builder().addInterceptor { chain ->
+        val token = SessionAuth.accessToken
+        val request = if (token == null) {
+            chain.request()
+        } else {
+            chain.request().newBuilder().header("Authorization", "Bearer $token").build()
+        }
+        chain.proceed(request)
+    }.build())
     .addConverterFactory(GsonConverterFactory.create())
     .build()
     .create(FinanceApi::class.java)
@@ -34,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var authProgress: ProgressBar
     private lateinit var dashboardProgress: ProgressBar
     private lateinit var preferences: android.content.SharedPreferences
+    private lateinit var tokenStore: SessionTokenStore
     private var registerMode = false
     private var currentUser: AuthUser? = null
     private var categories: List<Category> = emptyList()
@@ -43,6 +60,7 @@ class MainActivity : ComponentActivity() {
         setContentView(R.layout.activity_main)
 
         preferences = getSharedPreferences("finance-session", MODE_PRIVATE)
+        tokenStore = SessionTokenStore(this)
         authView = findViewById(R.id.auth_screen)
         dashboardView = findViewById(R.id.dashboard_screen)
         authError = findViewById(R.id.auth_error)
@@ -55,8 +73,17 @@ class MainActivity : ComponentActivity() {
         findViewById<Button>(R.id.logout_button).setOnClickListener { logout() }
         findViewById<Button>(R.id.add_transaction_button).setOnClickListener { showTransactionDialog() }
 
+        val savedToken = try {
+            tokenStore.read()
+        } catch (exception: Exception) {
+            tokenStore.clear()
+            showAuthError("La sesión guardada no se pudo descifrar. Inicia sesión de nuevo.")
+            null
+        }
+        SessionAuth.accessToken = savedToken
         val savedId = preferences.getString("id", null)
-        if (savedId == null) {
+        if (savedId == null || savedToken == null) {
+            preferences.edit().clear().apply()
             showAuth()
         } else {
             currentUser = AuthUser(
@@ -85,9 +112,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val request = AuthRequest(if (registerMode) name else null, email, password)
-                val user = withContext(Dispatchers.IO) {
+                val session = withContext(Dispatchers.IO) {
                     if (registerMode) api.register(request) else api.login(request)
                 }
+                tokenStore.write(session.accessToken)
+                SessionAuth.accessToken = session.accessToken
+                val user = session.user
                 preferences.edit()
                     .putString("id", user.id)
                     .putString("name", user.name)
@@ -136,10 +166,9 @@ class MainActivity : ComponentActivity() {
             try {
                 val result = withContext(Dispatchers.IO) {
                     val now = Instant.now()
-                    val transactions = api.transactions(user.id)
-                    val loadedCategories = api.categories(user.id)
+                    val transactions = api.transactions()
+                    val loadedCategories = api.categories()
                     val summary = api.summary(
-                        user.id,
                         now.minus(30, ChronoUnit.DAYS).toString(),
                         now.toString()
                     )
@@ -148,7 +177,16 @@ class MainActivity : ComponentActivity() {
                 categories = result.categories
                 renderDashboard(result)
             } catch (exception: Exception) {
-                showDashboardError(exception.message ?: "No se pudieron cargar los datos")
+                if (exception is HttpException && exception.code() == 401) {
+                    tokenStore.clear()
+                    SessionAuth.accessToken = null
+                    preferences.edit().clear().apply()
+                    currentUser = null
+                    showAuth()
+                    showAuthError("La sesión ha caducado. Inicia sesión de nuevo.")
+                } else {
+                    showDashboardError(exception.message ?: "No se pudieron cargar los datos")
+                }
             } finally {
                 setDashboardLoading(false)
             }
@@ -181,7 +219,7 @@ class MainActivity : ComponentActivity() {
         val user = currentUser ?: return
         lifecycleScope.launch {
             try {
-                withContext(Dispatchers.IO) { api.deleteTransaction(transaction.id, user.id) }
+                withContext(Dispatchers.IO) { api.deleteTransaction(transaction.id) }
                 loadDashboard(user)
             } catch (exception: Exception) {
                 showDashboardError(exception.message ?: "No se pudo eliminar el movimiento")
@@ -231,7 +269,7 @@ class MainActivity : ComponentActivity() {
             try {
                 withContext(Dispatchers.IO) {
                     api.createTransaction(
-                        CreateTransaction(user.id, type, amount, category, description, Instant.now().toString())
+                        CreateTransaction(type, amount, category, description, Instant.now().toString())
                     )
                 }
                 loadDashboard(user)
@@ -242,6 +280,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun logout() {
+        tokenStore.clear()
+        SessionAuth.accessToken = null
         preferences.edit().clear().apply()
         currentUser = null
         showAuth()

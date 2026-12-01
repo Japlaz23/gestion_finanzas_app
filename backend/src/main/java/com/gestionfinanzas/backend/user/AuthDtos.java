@@ -27,4 +27,10 @@ public final class AuthDtos {
             return new UserResponse(user.getId(), user.getName(), user.getEmail());
         }
     }
+
+    public record MobileSessionResponse(UserResponse user, String accessToken) {
+    }
+
+    public record CsrfResponse(String token) {
+    }
 }

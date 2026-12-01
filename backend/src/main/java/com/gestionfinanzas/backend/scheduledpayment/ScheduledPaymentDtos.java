@@ -14,7 +14,6 @@ public final class ScheduledPaymentDtos {
     }
 
     public record CreateRequest(
-            @NotNull UUID userId,
             @NotBlank @Size(max = 120) String name,
             @NotNull @DecimalMin(value = "0.01") BigDecimal amount,
             @NotBlank @Size(max = 80) String category,

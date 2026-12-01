@@ -1,10 +1,13 @@
 package com.gestionfinanzas.backend.category;
 
+import com.gestionfinanzas.backend.config.CurrentUser;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,14 +26,14 @@ public class CategoryController {
     }
 
     @GetMapping
-    public List<CategoryDtos.Response> findAll(@RequestParam UUID userId) {
-        return service.findAll(userId);
+    public List<CategoryDtos.Response> findAll(@AuthenticationPrincipal Jwt jwt) {
+        return service.findAll(CurrentUser.id(jwt));
     }
 
     @PostMapping
     public ResponseEntity<CategoryDtos.Response> create(
-            @Valid @RequestBody CategoryDtos.CreateRequest request) {
-        CategoryDtos.Response response = service.create(request);
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CategoryDtos.CreateRequest request) {
+        CategoryDtos.Response response = service.create(CurrentUser.id(jwt), request);
         return ResponseEntity.created(URI.create("/api/v1/categories/" + response.id())).body(response);
     }
 }

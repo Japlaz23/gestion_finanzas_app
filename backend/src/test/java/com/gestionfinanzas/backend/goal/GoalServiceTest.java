@@ -75,7 +75,7 @@ class GoalServiceTest {
         when(contributionRepository.save(any(GoalContribution.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.create(new GoalDtos.CreateRequest(userId, "Viaje", new BigDecimal("100.00"),
+        service.create(userId, new GoalDtos.CreateRequest("Viaje", new BigDecimal("100.00"),
                 new BigDecimal("20.00"), null));
 
         ArgumentCaptor<GoalContribution> contributionCaptor = ArgumentCaptor.forClass(GoalContribution.class);

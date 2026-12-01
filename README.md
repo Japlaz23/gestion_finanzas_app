@@ -100,12 +100,79 @@ SUPABASE_DB_USER=postgres
 SUPABASE_DB_PASSWORD=<database-password>
 JPA_DDL_AUTO=validate
 APP_CORS_ALLOWED_ORIGINS=http://localhost:5173,https://tu-proyecto.vercel.app
+JWT_SECRET=<base64-random-secret-at-least-32-bytes>
+JWT_EXPIRATION=PT1H
+COOKIE_SECURE=true
+COOKIE_SAME_SITE=None
+ENABLE_BANKING_APP_ID=<enable-banking-app-id>
+ENABLE_BANKING_PRIVATE_KEY_PATH=<mounted-secret-file-path>
+ENABLE_BANKING_REDIRECT_URL=https://<backend-host>/api/v1/banking/enablebanking/callback
+ENABLE_BANKING_FRONTEND_RETURN_URL=https://<frontend-host>
+BANK_DATA_ENCRYPTION_KEY=<base64-random-32-byte-key>
 ```
 
 Render proporciona automáticamente la variable `PORT`; el backend ya está
 preparado para escucharla y mantiene `8080` como puerto local por defecto.
 Después del despliegue, usa la URL pública de Render terminada en
 `/api/v1` como `VITE_API_URL` en Vercel.
+
+Genera `JWT_SECRET` como una clave aleatoria de al menos 32 bytes codificada
+en Base64 y configúrala solo como variable secreta del servicio backend; no la
+incluyas en el repositorio ni en variables `VITE_*`. `COOKIE_SECURE=true` y
+`COOKIE_SAME_SITE=None` son necesarios para que la cookie de sesión funcione
+entre los dominios de Vercel y Render. Limita `APP_CORS_ALLOWED_ORIGINS` a los
+orígenes exactos de los frontends autorizados.
+
+### Enable Banking (solo lectura)
+
+La app permite consultar entidades disponibles, iniciar el consentimiento en el
+banco, mostrar cuentas/saldos y consultar movimientos recientes. El usuario
+autoriza el acceso directamente con su entidad; la aplicación no recibe sus
+credenciales bancarias. No se inician pagos ni se importan los movimientos a la
+tabla del libro manual.
+
+1. Crea una aplicación en el [panel de Enable Banking](https://enablebanking.com/cp/applications)
+   y registra el certificado público. Enable Banking proporciona el `app_id`.
+   Para empezar, registra la aplicación en `SANDBOX`; el uso en producción
+   requiere la activación del proveedor y cumplir sus requisitos de privacidad
+   y contrato.
+2. Desde un directorio seguro fuera del repositorio, genera una clave RSA
+   privada y el certificado público. La clave privada debe permanecer
+   únicamente en el backend:
+
+   ```text
+   openssl genrsa -out enablebanking-private.key 4096
+   openssl req -new -x509 -days 365 -key enablebanking-private.key -out public.crt -subj "/CN=gestion-finanzas"
+   openssl rand -base64 32
+   ```
+
+   Sube `public.crt` al panel. La última orden genera `BANK_DATA_ENCRYPTION_KEY`;
+   guarda el resultado como secreto independiente de la contraseña de Supabase
+   y de la clave privada.
+3. Registra como URL de retorno la URL pública del backend terminada en
+   `/api/v1/banking/enablebanking/callback`. Para desarrollo local usa
+   `http://localhost:8080/api/v1/banking/enablebanking/callback` si el entorno
+   del proveedor permite localhost.
+4. Configura en el backend `ENABLE_BANKING_APP_ID`,
+   `ENABLE_BANKING_PRIVATE_KEY_PATH`, `ENABLE_BANKING_REDIRECT_URL`,
+   `ENABLE_BANKING_FRONTEND_RETURN_URL` y `BANK_DATA_ENCRYPTION_KEY`. En
+   Render monta la clave privada como archivo secreto y configura su ruta; no
+   pongas la clave privada ni `BANK_DATA_ENCRYPTION_KEY` en el frontend, en
+   `VITE_*` ni en `frontend/.env`.
+5. Vuelve a ejecutar `backend/src/main/resources/schema.sql` en Supabase para
+   crear las tablas de autorizaciones/conexiones si la base ya existía.
+
+El identificador de sesión de Enable Banking se guarda cifrado con AES-256-GCM;
+la clave de cifrado se configura por separado de la base de datos. Cuentas,
+saldos y movimientos se consultan en vivo y no se persisten en la aplicación.
+En producción, las comunicaciones deben ir por HTTPS. Conserva una copia
+segura y estable de `BANK_DATA_ENCRYPTION_KEY`: si se pierde o se cambia sin
+volver a cifrar los datos, las sesiones guardadas no se podrán descifrar. Al
+desconectar, se cierra la sesión del proveedor y se elimina el registro local.
+El consentimiento solicitado dura 90 días; si el banco lo revoca o caduca, hay
+que volver a enlazar la cuenta. Las solicitudes se firman en el backend con JWT
+RS256, conforme a la
+[documentación de Enable Banking](https://enablebanking.com/docs/api/reference/).
 
 ## App Android
 
@@ -128,48 +195,49 @@ El perfil `supabase` usa `ddl-auto=validate`: comprueba que las tablas existen,
 pero no modifica la base de datos. Ejecuta primero
 [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql)
 en el SQL Editor de Supabase. Si ya tenías una base de datos, vuelve a ejecutar
-el script para crear el historial de aportaciones y registrar el saldo inicial
-existente de los objetivos que todavía no tengan movimientos.
+el script para crear las tablas del historial de objetivos y de las conexiones
+bancarias, y registrar el saldo inicial existente de los objetivos que todavía
+no tengan movimientos.
 
-## API inicial
+## Autenticación y API
 
-Los movimientos pertenecen a una cuenta de la tabla `users`. Las claves foráneas
-de `transactions.user_id` y `categories.user_id` impiden guardar datos para un
-usuario inexistente y eliminan sus datos asociados al borrar la cuenta.
+La API usa JWT con cuentas almacenadas en la tabla `public.users` (no
+`auth.users` de Supabase). En web, `POST /api/v1/auth/register` y
+`POST /api/v1/auth/login` aceptan JSON con `name`, `email` y `password`
+(registro), o `email` y `password` (inicio de sesión), y establecen la cookie
+`FINANCE_SESSION` como `HttpOnly`. El frontend obtiene el token CSRF de
+`GET /api/v1/auth/csrf` y lo envía en `X-XSRF-TOKEN` al hacer escrituras;
+`GET /api/v1/auth/me` devuelve la cuenta actual y `POST /api/v1/auth/logout`
+borra la cookie.
 
-- `GET /api/v1/transactions?userId=<uuid>` lista movimientos.
-- `POST /api/v1/transactions` crea un movimiento:
+Android usa `POST /api/v1/auth/mobile/register` o
+`POST /api/v1/auth/mobile/login`; la respuesta incluye `accessToken`, que se
+envía como `Authorization: Bearer <token>`. La app cifra el token localmente
+con AES-GCM y Android Keystore.
 
-```json
-{
-  "userId": "<id-generado-al-registrarse>",
-  "type": "EXPENSE",
-  "amount": 25.50,
-  "category": "Alimentación",
-  "description": "Comida",
-  "occurredAt": "2026-11-08T10:00:00Z"
-}
-```
+Todas las rutas de datos requieren autenticación. El backend obtiene el UUID
+del usuario del JWT y no acepta `userId` del cliente para determinar la
+propiedad de los datos. Configura `JWT_SECRET` antes de iniciar el backend
+local; debe ser Base64 con al menos 32 bytes decodificados. En local, las
+cookies usan `COOKIE_SECURE=false` y `COOKIE_SAME_SITE=Lax`; en producción
+configura los valores indicados en la sección de Render.
 
-- `DELETE /api/v1/transactions/<id>?userId=<uuid>` elimina un movimiento.
+La cookie se elimina al cerrar sesión, pero los JWT Bearer ya emitidos no se
+revocan en el servidor: siguen siendo válidos hasta `JWT_EXPIRATION` (por
+defecto, una hora). No habilites integraciones bancarias reales hasta definir
+un mecanismo de revocación/renovación adecuado.
 
-`INCOME` representa un ingreso y `EXPENSE` un gasto. La autenticación con Supabase Auth y la obtención del `userId` desde el JWT deben añadirse antes de publicar la API; no se debe confiar en un `userId` enviado por un cliente no autenticado.
+### Movimientos, categorías y resumen
 
-### Categorías y resumen
-
-- `GET /api/v1/categories?userId=<uuid>` devuelve categorías generales y personalizadas.
-- `POST /api/v1/categories` crea una categoría personalizada:
-
-```json
-{
-  "userId": "00000000-0000-0000-0000-000000000001",
-  "name": "Viajes"
-}
-```
-
-- `GET /api/v1/summary?userId=<uuid>&from=<ISO-8601>&to=<ISO-8601>` devuelve
-  ingresos, gastos, balance y totales agrupados por categoría para alimentar
-  gráficas. El intervalo incluye `from` y excluye `to`.
+- `GET /api/v1/transactions` lista los movimientos del usuario.
+- `POST /api/v1/transactions` crea un movimiento con `type` (`INCOME` o
+  `EXPENSE`), `amount`, `category`, `description` y `occurredAt` (ISO-8601).
+- `DELETE /api/v1/transactions/<id>` elimina un movimiento propio.
+- `GET /api/v1/categories` devuelve categorías generales y personalizadas;
+  `POST /api/v1/categories` crea una categoría con `name`.
+- `GET /api/v1/summary?from=<ISO-8601>&to=<ISO-8601>` devuelve ingresos,
+  gastos, balance y totales agrupados por categoría. El intervalo incluye
+  `from` y excluye `to`.
 
 Las categorías generales iniciales son Coche, Facturas, Gasolina, Alimentación,
 Ocio, Electrónicos y Otros. El esquema está en
@@ -177,19 +245,37 @@ Ocio, Electrónicos y Otros. El esquema está en
 
 ### Pagos programados y objetivos
 
-- `GET /api/v1/scheduled-payments?userId=<uuid>` lista los próximos pagos.
+- `GET /api/v1/scheduled-payments` lista los próximos pagos.
 - `POST /api/v1/scheduled-payments` crea un pago con `name`, `amount`,
   `category`, `nextDueDate` (`YYYY-MM-DD`) y `frequency` (`ONCE`, `WEEKLY` o
   `MONTHLY`).
-- `DELETE /api/v1/scheduled-payments/<id>?userId=<uuid>` elimina un pago.
-- `GET /api/v1/goals?userId=<uuid>` lista los objetivos.
+- `DELETE /api/v1/scheduled-payments/<id>` elimina un pago propio.
+- `GET /api/v1/goals` lista los objetivos.
 - `POST /api/v1/goals` crea un objetivo con `name`, `targetAmount`,
   `savedAmount` y una `deadline` opcional (`YYYY-MM-DD`).
-- `GET /api/v1/goals/<id>/contributions?userId=<uuid>` lista el historial de
-  aportaciones del objetivo, ordenado de más reciente a más antiguo.
-- `POST /api/v1/goals/<id>/contributions?userId=<uuid>` añade una aportación
-  con `amount` positivo y `note` opcional; el saldo y el registro se guardan
-  juntos y no se permite superar el importe objetivo. Después de crear un
-  objetivo, el saldo solo se cambia mediante aportaciones para mantener
-  coherente el historial.
-- `DELETE /api/v1/goals/<id>?userId=<uuid>` elimina un objetivo.
+- `PUT /api/v1/goals/<id>` actualiza un objetivo.
+- `GET /api/v1/goals/<id>/contributions` lista el historial de aportaciones
+  ordenado de más reciente a más antiguo.
+- `POST /api/v1/goals/<id>/contributions` añade una aportación con `amount`
+  positivo y `note` opcional; el saldo y el registro se guardan juntos y no se
+  permite superar el importe objetivo.
+- `DELETE /api/v1/goals/<id>` elimina un objetivo propio.
+
+### Cuentas bancarias
+
+- `GET /api/v1/banking/aspsps?country=ES` devuelve entidades con soporte AIS
+  para el país solicitado.
+- `POST /api/v1/banking/authorizations` recibe `aspspName` y `country` y
+  devuelve la URL a la que se redirige al usuario para dar su consentimiento.
+- `GET /api/v1/banking/connections` consulta las cuentas y saldos de las
+  conexiones propias.
+- `GET /api/v1/banking/connections/<id>/transactions?accountUid=<uid>&from=<date>&to=<date>`
+  devuelve movimientos del intervalo solicitado (por defecto, los últimos 30
+  días).
+- `DELETE /api/v1/banking/connections/<id>` revoca la sesión y desconecta la
+  cuenta.
+
+El callback de Enable Banking usa un `state` aleatorio de un solo uso y es la
+única ruta bancaria pública; las demás requieren la sesión JWT del usuario.
+Los movimientos de banco no se mezclan con el libro manual ni se guardan en la
+base de datos.

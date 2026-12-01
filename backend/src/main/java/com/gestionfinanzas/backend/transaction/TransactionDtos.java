@@ -14,7 +14,6 @@ public final class TransactionDtos {
     }
 
     public record CreateRequest(
-            @NotNull UUID userId,
             @NotNull TransactionType type,
             @NotNull @DecimalMin(value = "0.01") BigDecimal amount,
             @NotBlank @Size(max = 80) String category,

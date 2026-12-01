@@ -96,3 +96,42 @@ export interface UpdateGoal {
   savedAmount: number
   deadline: string
 }
+
+export interface BankAspsp {
+  name: string
+  country: string
+}
+
+export interface BankBalance {
+  name: string
+  amount: string
+  currency: string
+  type: string
+  referenceDate: string | null
+}
+
+export interface BankAccount {
+  uid: string
+  name: string
+  currency: string
+  maskedAccountId: string
+  balances: BankBalance[]
+}
+
+export interface BankConnection {
+  id: string
+  aspspName: string
+  country: string
+  accessValidUntil: string
+  accounts: BankAccount[]
+}
+
+export interface BankTransaction {
+  id: string
+  amount: string
+  currency: string
+  direction: string
+  description: string
+  bookingDate: string
+  status: string
+}

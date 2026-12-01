@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { sileo } from 'sileo'
+import BankingSection from './BankingSection'
 import {
   createCategory,
   addGoalContribution,
@@ -10,14 +11,17 @@ import {
   deleteScheduledPayment,
   deleteTransaction,
   getCategories,
+  getCurrentUser,
   getGoals,
   getGoalContributions,
   getScheduledPayments,
   getSummary,
   getTransactions,
   login,
+  logout as logoutRequest,
   register,
   updateGoal,
+  ApiError,
 } from './api'
 import type { AddGoalContributionResult, AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, GoalContribution, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionType, UpdateGoal } from './types'
 
@@ -42,17 +46,9 @@ function dateKey(date: Date) {
 }
 
 function App() {
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    const stored = localStorage.getItem('finance-user')
-    if (!stored) return null
-    try {
-      return JSON.parse(stored) as AuthUser
-    } catch {
-      localStorage.removeItem('finance-user')
-      return null
-    }
-  })
-  const userId = user?.id ?? ''
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authLoadError, setAuthLoadError] = useState('')
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -69,7 +65,9 @@ function App() {
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [goalActivity, setGoalActivity] = useState<{ goal: Goal; tab: 'contribute' | 'history' } | null>(null)
   const [showAllTransactions, setShowAllTransactions] = useState(false)
-  const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos'>('resumen')
+  const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos' | 'bancos'>(
+    () => new URLSearchParams(window.location.search).has('banking') ? 'bancos' : 'resumen',
+  )
   const [transactionFilter, setTransactionFilter] = useState<'ALL' | TransactionType>('ALL')
   const [transactionSearch, setTransactionSearch] = useState('')
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('finance-theme') === 'dark')
@@ -79,17 +77,31 @@ function App() {
     localStorage.setItem('finance-theme', darkMode ? 'dark' : 'light')
   }, [darkMode])
 
+  useEffect(() => {
+    let active = true
+    getCurrentUser().then((authenticatedUser) => {
+      if (active) setUser(authenticatedUser)
+    }).catch((requestError: unknown) => {
+      if (active && (!(requestError instanceof ApiError) || requestError.status !== 401)) {
+        setAuthLoadError(errorMessage(requestError, 'No se pudo verificar la sesión.'))
+      }
+    }).finally(() => {
+      if (active) setAuthLoading(false)
+    })
+    return () => { active = false }
+  }, [])
+
   const loadData = useCallback(async () => {
-    if (!userId) return
+    if (!user) return
     setLoading(true)
     setError('')
     try {
       const [loadedTransactions, loadedCategories, loadedSummary, loadedPayments, loadedGoals] = await Promise.all([
-        getTransactions(userId),
-        getCategories(userId),
-        getSummary(userId, period.from, period.to),
-        getScheduledPayments(userId),
-        getGoals(userId),
+        getTransactions(),
+        getCategories(),
+        getSummary(period.from, period.to),
+        getScheduledPayments(),
+        getGoals(),
       ])
       setTransactions(loadedTransactions)
       setCategories(loadedCategories)
@@ -101,25 +113,29 @@ function App() {
     } finally {
       setLoading(false)
     }
-  }, [period, userId])
+  }, [period, user])
 
   useEffect(() => {
     if (user) void loadData()
-  }, [loadData, user, userId])
+  }, [loadData, user])
 
   function saveUser(authenticatedUser: AuthUser) {
-    localStorage.setItem('finance-user', JSON.stringify(authenticatedUser))
+    setAuthLoadError('')
     setUser(authenticatedUser)
   }
 
-  function logout() {
-    localStorage.removeItem('finance-user')
-    setUser(null)
-    setTransactions([])
-    setCategories([])
-    setSummary(null)
-    setScheduledPayments([])
-    setGoals([])
+  async function logout() {
+    try {
+      await logoutRequest()
+      setUser(null)
+      setTransactions([])
+      setCategories([])
+      setSummary(null)
+      setScheduledPayments([])
+      setGoals([])
+    } catch (requestError) {
+      sileo.error({ title: 'No se pudo cerrar la sesión', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
+    }
   }
 
   function openTransactionForm(type?: TransactionType) {
@@ -138,7 +154,7 @@ function App() {
       occurredAt: new Date(`${String(form.get('date'))}T12:00:00`).toISOString(),
     }
     try {
-      await createTransaction(userId, payload)
+      await createTransaction(payload)
       setShowForm(false)
       await loadData()
       sileo.success({
@@ -155,7 +171,7 @@ function App() {
     const name = String(new FormData(event.currentTarget).get('name')).trim()
     if (!name) return
     try {
-      await createCategory(userId, name)
+      await createCategory(name)
       setShowCategoryForm(false)
       await loadData()
       sileo.success({ title: 'Categoría creada', description: `Se ha añadido “${name}”.` })
@@ -167,7 +183,7 @@ function App() {
   async function handleDelete(transaction: Transaction) {
     if (!window.confirm('¿Eliminar este movimiento?')) return
     try {
-      await deleteTransaction(userId, transaction.id)
+      await deleteTransaction(transaction.id)
       await loadData()
       sileo.success({ title: 'Movimiento eliminado' })
     } catch (requestError) {
@@ -186,7 +202,7 @@ function App() {
         frequency: form.get('frequency') as PaymentFrequency,
       }
       try {
-        await createScheduledPayment(userId, payload)
+        await createScheduledPayment(payload)
         setShowPaymentForm(false)
         await loadData()
         sileo.success({ title: 'Pago programado', description: `“${payload.name}” se ha guardado correctamente.` })
@@ -205,7 +221,7 @@ function App() {
         deadline: String(form.get('deadline') || ''),
       }
       try {
-        await createGoal(userId, payload)
+        await createGoal(payload)
         setShowGoalForm(false)
         await loadData()
         sileo.success({ title: 'Objetivo creado', description: `“${payload.name}” ya está en tu lista.` })
@@ -225,7 +241,7 @@ function App() {
         deadline: String(form.get('deadline') || ''),
       }
       try {
-        await updateGoal(userId, editingGoal.id, payload)
+        await updateGoal(editingGoal.id, payload)
         setEditingGoal(null)
         await loadData()
         sileo.success({ title: 'Objetivo actualizado', description: `“${payload.name}” se ha guardado correctamente.` })
@@ -235,7 +251,7 @@ function App() {
   }
 
   async function handleGoalContribution(goalId: string, amount: number, note: string): Promise<AddGoalContributionResult> {
-      const result = await addGoalContribution(userId, goalId, amount, note)
+      const result = await addGoalContribution(goalId, amount, note)
       setGoals((current) => current.map((goal) => goal.id === result.goal.id ? result.goal : goal))
       sileo.success({ title: 'Aportación añadida', description: `Has añadido ${money.format(amount)} a “${result.goal.name}”.` })
       return result
@@ -244,7 +260,7 @@ function App() {
   async function handleDeletePayment(payment: ScheduledPayment) {
       if (!window.confirm('¿Eliminar este pago programado?')) return
       try {
-        await deleteScheduledPayment(userId, payment.id)
+        await deleteScheduledPayment(payment.id)
         await loadData()
         sileo.success({ title: 'Pago eliminado' })
       } catch (requestError) {
@@ -255,7 +271,7 @@ function App() {
   async function handleDeleteGoal(goal: Goal) {
       if (!window.confirm('¿Eliminar este objetivo?')) return
       try {
-        await deleteGoal(userId, goal.id)
+        await deleteGoal(goal.id)
         await loadData()
         sileo.success({ title: 'Objetivo eliminado' })
       } catch (requestError) {
@@ -277,8 +293,12 @@ function App() {
     return matchesType && matchesSearch
   })
 
+  if (authLoading) {
+    return <main className="auth-page"><div className="auth-card">Comprobando sesión...</div></main>
+  }
+
   if (!user) {
-    return <AuthScreen onAuthenticated={saveUser} />
+    return <AuthScreen initialError={authLoadError} onAuthenticated={saveUser} />
   }
 
   return (
@@ -291,6 +311,7 @@ function App() {
           <button className={`nav-item ${activeSection === 'categorias' ? 'active' : ''}`} onClick={() => setActiveSection('categorias')}><span>⊞</span> Categorías</button>
           <button className={`nav-item ${activeSection === 'pagos' ? 'active' : ''}`} onClick={() => setActiveSection('pagos')}><span>◷</span> Pagos programados</button>
           <button className={`nav-item ${activeSection === 'objetivos' ? 'active' : ''}`} onClick={() => setActiveSection('objetivos')}><span>◎</span> Objetivos</button>
+          <button className={`nav-item ${activeSection === 'bancos' ? 'active' : ''}`} onClick={() => setActiveSection('bancos')}><span>€</span> Cuentas bancarias</button>
         </nav>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon">✦</span><strong>Pequeños pasos</strong><p>Registrar tus gastos es el primer paso para tener el control.</p></div>
@@ -300,7 +321,7 @@ function App() {
 
       <main className="content">
         <header className="topbar">
-          <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : activeSection === 'pagos' ? 'Pagos programados' : activeSection === 'objetivos' ? 'Objetivos' : 'Resumen'}</h1></div>
+          <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : activeSection === 'pagos' ? 'Pagos programados' : activeSection === 'objetivos' ? 'Objetivos' : activeSection === 'bancos' ? 'Cuentas bancarias' : 'Resumen'}</h1></div>
           <div className="header-actions">
             <div className="user-field"><span>Sesión iniciada</span><strong>{user.name}</strong></div>
             <button className="theme-toggle" onClick={() => setDarkMode((current) => !current)} aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>{darkMode ? '☀ Claro' : '☾ Oscuro'}</button>
@@ -378,6 +399,8 @@ function App() {
           {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><div className="goal-actions"><button className="contribute-button" onClick={() => setGoalActivity({ goal, tab: 'contribute' })}>+ Añadir dinero</button><button className="edit-button" onClick={() => setGoalActivity({ goal, tab: 'history' })}>Historial</button><button className="edit-button" onClick={() => setEditingGoal(goal)}>Editar</button><button className="delete-button" title="Eliminar" onClick={() => void handleDeleteGoal(goal)}>×</button></div></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
         </section>}
 
+        {activeSection === 'bancos' && <BankingSection />}
+
       </main>
 
       {showForm && <TransactionModal categories={categories} initialType={transactionFormType ?? undefined} fixedType={transactionFormType !== null} onClose={() => setShowForm(false)} onSubmit={handleTransactionSubmit} />}
@@ -388,7 +411,6 @@ function App() {
       {goalActivity && <GoalContributionModal
         goal={goals.find((item) => item.id === goalActivity.goal.id) ?? goalActivity.goal}
         initialTab={goalActivity.tab}
-        userId={userId}
         onClose={() => setGoalActivity(null)}
         onContribute={handleGoalContribution}
       />}
@@ -396,9 +418,9 @@ function App() {
   )
 }
 
-function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: AuthUser) => void }) {
+function AuthScreen({ initialError, onAuthenticated }: { initialError: string; onAuthenticated: (user: AuthUser) => void }) {
   const [registerMode, setRegisterMode] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialError)
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -539,13 +561,11 @@ function GoalCalendar({ goals, onEditGoal }: { goals: Goal[]; onEditGoal: (goal:
 function GoalContributionModal({
   goal,
   initialTab,
-  userId,
   onClose,
   onContribute,
 }: {
   goal: Goal
   initialTab: 'contribute' | 'history'
-  userId: string
   onClose: () => void
   onContribute: (goalId: string, amount: number, note: string) => Promise<AddGoalContributionResult>
 }) {
@@ -566,7 +586,7 @@ function GoalContributionModal({
     let active = true
     setHistoryLoading(true)
     setHistoryError('')
-    getGoalContributions(userId, goal.id).then((entries) => {
+    getGoalContributions(goal.id).then((entries) => {
       if (active) setHistory(entries)
     }).catch((requestError: unknown) => {
       if (active) setHistoryError(errorMessage(requestError, 'No se pudo cargar el historial.'))
@@ -574,7 +594,7 @@ function GoalContributionModal({
       if (active) setHistoryLoading(false)
     })
     return () => { active = false }
-  }, [goal.id, historyAttempt, userId])
+  }, [goal.id, historyAttempt])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
