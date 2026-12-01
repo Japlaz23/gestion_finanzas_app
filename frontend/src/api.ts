@@ -5,6 +5,8 @@ import type {
   CreateGoal,
   CreateScheduledPayment,
   Goal,
+  GoalContribution,
+  AddGoalContributionResult,
   ScheduledPayment,
   Summary,
   Transaction,
@@ -122,5 +124,21 @@ export function updateGoal(userId: string, id: string, goal: UpdateGoal): Promis
   return request(`/goals/${id}?userId=${encodeURIComponent(userId)}`, {
     method: 'PUT',
     body: JSON.stringify({ ...goal, deadline: goal.deadline || null }),
+  })
+}
+
+export function getGoalContributions(userId: string, goalId: string): Promise<GoalContribution[]> {
+  return request(`/goals/${goalId}/contributions?userId=${encodeURIComponent(userId)}`)
+}
+
+export function addGoalContribution(
+  userId: string,
+  goalId: string,
+  amount: number,
+  note: string,
+): Promise<AddGoalContributionResult> {
+  return request(`/goals/${goalId}/contributions?userId=${encodeURIComponent(userId)}`, {
+    method: 'POST',
+    body: JSON.stringify({ amount, note: note.trim() || null }),
   })
 }

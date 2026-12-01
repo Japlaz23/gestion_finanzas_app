@@ -127,7 +127,9 @@ el puerto TCP `8080` en el firewall de Windows.
 El perfil `supabase` usa `ddl-auto=validate`: comprueba que las tablas existen,
 pero no modifica la base de datos. Ejecuta primero
 [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql)
-en el SQL Editor de Supabase.
+en el SQL Editor de Supabase. Si ya tenías una base de datos, vuelve a ejecutar
+el script para crear el historial de aportaciones y registrar el saldo inicial
+existente de los objetivos que todavía no tengan movimientos.
 
 ## API inicial
 
@@ -183,4 +185,11 @@ Ocio, Electrónicos y Otros. El esquema está en
 - `GET /api/v1/goals?userId=<uuid>` lista los objetivos.
 - `POST /api/v1/goals` crea un objetivo con `name`, `targetAmount`,
   `savedAmount` y una `deadline` opcional (`YYYY-MM-DD`).
+- `GET /api/v1/goals/<id>/contributions?userId=<uuid>` lista el historial de
+  aportaciones del objetivo, ordenado de más reciente a más antiguo.
+- `POST /api/v1/goals/<id>/contributions?userId=<uuid>` añade una aportación
+  con `amount` positivo y `note` opcional; el saldo y el registro se guardan
+  juntos y no se permite superar el importe objetivo. Después de crear un
+  objetivo, el saldo solo se cambia mediante aportaciones para mantener
+  coherente el historial.
 - `DELETE /api/v1/goals/<id>?userId=<uuid>` elimina un objetivo.

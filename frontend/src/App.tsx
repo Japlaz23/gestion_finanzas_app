@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { sileo } from 'sileo'
 import {
   createCategory,
+  addGoalContribution,
   createGoal,
   createScheduledPayment,
   createTransaction,
@@ -10,6 +11,7 @@ import {
   deleteTransaction,
   getCategories,
   getGoals,
+  getGoalContributions,
   getScheduledPayments,
   getSummary,
   getTransactions,
@@ -17,7 +19,7 @@ import {
   register,
   updateGoal,
 } from './api'
-import type { AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionType, UpdateGoal } from './types'
+import type { AddGoalContributionResult, AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, GoalContribution, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionType, UpdateGoal } from './types'
 
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' })
@@ -65,6 +67,7 @@ function App() {
   const [showPaymentForm, setShowPaymentForm] = useState(false)
   const [showGoalForm, setShowGoalForm] = useState(false)
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
+  const [goalActivity, setGoalActivity] = useState<{ goal: Goal; tab: 'contribute' | 'history' } | null>(null)
   const [showAllTransactions, setShowAllTransactions] = useState(false)
   const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos'>('resumen')
   const [transactionFilter, setTransactionFilter] = useState<'ALL' | TransactionType>('ALL')
@@ -231,6 +234,13 @@ function App() {
       }
   }
 
+  async function handleGoalContribution(goalId: string, amount: number, note: string): Promise<AddGoalContributionResult> {
+      const result = await addGoalContribution(userId, goalId, amount, note)
+      setGoals((current) => current.map((goal) => goal.id === result.goal.id ? result.goal : goal))
+      sileo.success({ title: 'Aportación añadida', description: `Has añadido ${money.format(amount)} a “${result.goal.name}”.` })
+      return result
+  }
+
   async function handleDeletePayment(payment: ScheduledPayment) {
       if (!window.confirm('¿Eliminar este pago programado?')) return
       try {
@@ -365,10 +375,9 @@ function App() {
         {activeSection === 'objetivos' && <section className="panel transactions-page">
           <div className="section-intro"><div><h2>Tus objetivos</h2><p>Ahorra con una meta clara y mide tu progreso.</p></div><button className="primary-button" onClick={() => setShowGoalForm(true)}>+ Crear objetivo</button></div>
           <GoalCalendar goals={goals} onEditGoal={setEditingGoal} />
-          {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><div className="goal-actions"><button className="edit-button" onClick={() => setEditingGoal(goal)}>Editar</button><button className="delete-button" title="Eliminar" onClick={() => void handleDeleteGoal(goal)}>×</button></div></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
+          {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><div className="goal-actions"><button className="contribute-button" onClick={() => setGoalActivity({ goal, tab: 'contribute' })}>+ Añadir dinero</button><button className="edit-button" onClick={() => setGoalActivity({ goal, tab: 'history' })}>Historial</button><button className="edit-button" onClick={() => setEditingGoal(goal)}>Editar</button><button className="delete-button" title="Eliminar" onClick={() => void handleDeleteGoal(goal)}>×</button></div></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
         </section>}
 
-        <footer>Modo de pruebas · Conectado a <code>localhost:8080</code></footer>
       </main>
 
       {showForm && <TransactionModal categories={categories} initialType={transactionFormType ?? undefined} fixedType={transactionFormType !== null} onClose={() => setShowForm(false)} onSubmit={handleTransactionSubmit} />}
@@ -376,6 +385,13 @@ function App() {
       {showPaymentForm && <PaymentModal categories={categories} onClose={() => setShowPaymentForm(false)} onSubmit={handlePaymentSubmit} />}
       {showGoalForm && <GoalModal onClose={() => setShowGoalForm(false)} onSubmit={handleGoalSubmit} />}
       {editingGoal && <GoalModal goal={editingGoal} onClose={() => setEditingGoal(null)} onSubmit={handleGoalUpdate} />}
+      {goalActivity && <GoalContributionModal
+        goal={goals.find((item) => item.id === goalActivity.goal.id) ?? goalActivity.goal}
+        initialTab={goalActivity.tab}
+        userId={userId}
+        onClose={() => setGoalActivity(null)}
+        onContribute={handleGoalContribution}
+      />}
     </div>
   )
 }
@@ -520,10 +536,106 @@ function GoalCalendar({ goals, onEditGoal }: { goals: Goal[]; onEditGoal: (goal:
   </div>
 }
 
+function GoalContributionModal({
+  goal,
+  initialTab,
+  userId,
+  onClose,
+  onContribute,
+}: {
+  goal: Goal
+  initialTab: 'contribute' | 'history'
+  userId: string
+  onClose: () => void
+  onContribute: (goalId: string, amount: number, note: string) => Promise<AddGoalContributionResult>
+}) {
+  const [tab, setTab] = useState(initialTab)
+  const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
+  const [history, setHistory] = useState<GoalContribution[]>([])
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyError, setHistoryError] = useState('')
+  const [historyAttempt, setHistoryAttempt] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+  const remaining = Math.max(goal.targetAmount - goal.savedAmount, 0)
+  const progress = Math.min(goal.savedAmount / goal.targetAmount * 100, 100)
+  const presets = Array.from(new Set([5, 10, 25, remaining].filter((value) => value > 0).map((value) => Math.min(value, remaining))))
+
+  useEffect(() => {
+    let active = true
+    setHistoryLoading(true)
+    setHistoryError('')
+    getGoalContributions(userId, goal.id).then((entries) => {
+      if (active) setHistory(entries)
+    }).catch((requestError: unknown) => {
+      if (active) setHistoryError(errorMessage(requestError, 'No se pudo cargar el historial.'))
+    }).finally(() => {
+      if (active) setHistoryLoading(false)
+    })
+    return () => { active = false }
+  }, [goal.id, historyAttempt, userId])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    setFormError('')
+    try {
+      const result = await onContribute(goal.id, Number(amount), note)
+      setHistory((current) => [result.contribution, ...current])
+      setHistoryError('')
+      setHistoryAttempt((attempt) => attempt + 1)
+      setAmount('')
+      setNote('')
+    } catch (requestError) {
+      setFormError(errorMessage(requestError, 'No se pudo añadir la aportación.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <Modal title={goal.name} onClose={onClose} className="goal-activity-modal">
+    <div className="goal-contribution-content">
+      <div className="contribution-overview">
+        <div className="contribution-overview-label"><span>Progreso del objetivo</span><strong>{Math.round(progress)}%</strong></div>
+        <div className="goal-progress"><div style={{ width: `${progress}%` }} /></div>
+        <div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div>
+        <p>{remaining > 0 ? `Faltan ${money.format(remaining)} para completar esta meta.` : '¡Objetivo completado!'}</p>
+      </div>
+      <div className="goal-activity-tabs">
+        <button className={tab === 'contribute' ? 'selected' : ''} onClick={() => setTab('contribute')}>Añadir dinero</button>
+        <button className={tab === 'history' ? 'selected' : ''} onClick={() => setTab('history')}>Historial ({history.length})</button>
+      </div>
+      {tab === 'contribute' ? remaining === 0
+        ? <p className="goal-complete-message">Esta meta ya alcanzó el importe objetivo. Edita el objetivo si quieres aumentarlo.</p>
+        : <form className="modal-form contribution-form" onSubmit={(event) => void handleSubmit(event)}>
+          <label>¿Cuánto quieres aportar? (€)<input autoFocus name="amount" type="number" min="0.01" max={remaining} step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" /></label>
+          <div className="contribution-presets">{presets.map((preset) => <button key={preset} type="button" onClick={() => setAmount(preset.toFixed(2))}>{preset === remaining ? 'Completar' : `+${money.format(preset)}`}</button>)}</div>
+          <label>Nota (opcional)<input maxLength={255} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ej. Ahorro de este mes" /></label>
+          {formError && <p className="contribution-error" role="alert">{formError}</p>}
+          <button className="primary-button full" type="submit" disabled={saving}>{saving ? 'Guardando...' : 'Añadir aportación'}</button>
+        </form>
+      : <div className="contribution-history">
+        {historyLoading ? <p className="calendar-empty">Cargando historial...</p>
+          : historyError ? <div className="history-load-error"><p>{historyError}</p><button className="edit-button" onClick={() => setHistoryAttempt((attempt) => attempt + 1)}>Reintentar</button></div>
+          : history.length === 0 ? <p className="calendar-empty">Aún no hay aportaciones registradas para este objetivo.</p>
+          : history.map((entry) => <div className="contribution-entry" key={entry.id}>
+            <span className="contribution-entry-icon">↗</span>
+            <div><strong>{entry.note || 'Aportación'}</strong><small>{new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.contributedAt))}</small></div>
+            <strong className="contribution-entry-amount">+{money.format(entry.amount)}</strong>
+          </div>)}
+      </div>}
+    </div>
+  </Modal>
+}
+
 function GoalModal({ goal, onClose, onSubmit }: { goal?: Goal; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
   return <Modal title={goal ? 'Editar objetivo' : 'Crear objetivo'} onClose={onClose}><form className="modal-form" onSubmit={(event) => void onSubmit(event)}>
     <label>Nombre del objetivo<input name="name" maxLength={120} required autoFocus placeholder="Ej. Viaje de verano" defaultValue={goal?.name ?? ''} /></label>
-    <div className="form-grid"><label>Importe objetivo (€)<input name="targetAmount" type="number" min="0.01" step="0.01" required defaultValue={goal?.targetAmount} /></label><label>{goal ? 'Cantidad disponible / ahorrada (€)' : 'Ahorrado (€)'}<input name="savedAmount" type="number" min="0" step="0.01" defaultValue={goal?.savedAmount ?? 0} /></label></div>
+    <div className="form-grid"><label>Importe objetivo (€)<input name="targetAmount" type="number" min="0.01" step="0.01" required defaultValue={goal?.targetAmount} /></label>{goal
+      ? <label>Ahorro acumulado (€)<input type="number" value={goal.savedAmount} readOnly /><input name="savedAmount" type="hidden" defaultValue={goal.savedAmount} /></label>
+      : <label>Ahorro inicial (€)<input name="savedAmount" type="number" min="0" step="0.01" defaultValue={0} /></label>}</div>
+    {goal && <p className="goal-edit-hint">Añade dinero desde la meta para conservar el historial de aportaciones.</p>}
     <label>Fecha límite (opcional)<input name="deadline" type="date" defaultValue={goal?.deadline ?? ''} /></label>
     <button className="primary-button full" type="submit">{goal ? 'Guardar cambios' : 'Crear objetivo'}</button>
   </form></Modal>
@@ -533,8 +645,8 @@ function EmptyState({ text }: { text: string }) {
   return <div className="empty-state"><span>○</span><p>{text}</p></div>
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div className="modal"><div className="modal-heading"><h2>{title}</h2><button onClick={onClose} aria-label="Cerrar">×</button></div>{children}</div></div>
+function Modal({ title, onClose, children, className = '' }: { title: string; onClose: () => void; children: React.ReactNode; className?: string }) {
+  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div className={`modal ${className}`}><div className="modal-heading"><h2>{title}</h2><button onClick={onClose} aria-label="Cerrar">×</button></div>{children}</div></div>
 }
 
 export default App
