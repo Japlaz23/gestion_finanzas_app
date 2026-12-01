@@ -67,6 +67,28 @@ create table if not exists goals (
 create index if not exists goals_user_deadline_idx
     on goals (user_id, deadline);
 
+create table if not exists goal_contributions (
+    id uuid primary key default gen_random_uuid(),
+    goal_id uuid not null,
+    amount numeric(19, 2) not null check (amount > 0),
+    note varchar(255),
+    contributed_at timestamptz not null default now(),
+    constraint goal_contributions_goal_fk foreign key (goal_id) references goals (id) on delete cascade
+);
+
+create index if not exists goal_contributions_goal_date_idx
+    on goal_contributions (goal_id, contributed_at desc);
+
+insert into goal_contributions (goal_id, amount, note, contributed_at)
+select goals.id, goals.saved_amount, 'Saldo previo al historial', now()
+from goals
+where goals.saved_amount > 0
+  and not exists (
+      select 1
+      from goal_contributions
+      where goal_contributions.goal_id = goals.id
+  );
+
 insert into categories (name, is_default) values
     ('Coche', true),
     ('Facturas', true),

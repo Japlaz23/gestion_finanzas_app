@@ -35,6 +35,21 @@ public class GoalController {
         return ResponseEntity.created(URI.create("/api/v1/goals/" + response.id())).body(response);
     }
 
+    @GetMapping("/{id}/contributions")
+    public List<GoalContributionDtos.Response> findContributions(
+            @PathVariable UUID id, @RequestParam UUID userId) {
+        return service.findContributions(userId, id);
+    }
+
+    @PostMapping("/{id}/contributions")
+    public ResponseEntity<GoalContributionDtos.AddResponse> addContribution(
+            @PathVariable UUID id, @RequestParam UUID userId,
+            @Valid @RequestBody GoalContributionDtos.CreateRequest request) {
+        GoalContributionDtos.AddResponse response = service.addContribution(userId, id, request);
+        return ResponseEntity.created(URI.create(
+                "/api/v1/goals/" + id + "/contributions/" + response.contribution().id())).body(response);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id, @RequestParam UUID userId) {
         service.delete(userId, id);

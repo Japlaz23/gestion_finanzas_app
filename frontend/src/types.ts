@@ -71,6 +71,18 @@ export interface Goal {
   deadline: string | null
 }
 
+export interface GoalContribution {
+  id: string
+  amount: number
+  note: string | null
+  contributedAt: string
+}
+
+export interface AddGoalContributionResult {
+  goal: Goal
+  contribution: GoalContribution
+}
+
 export interface CreateGoal {
   name: string
   targetAmount: number
