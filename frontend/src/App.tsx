@@ -33,6 +33,12 @@ function rangeDates() {
   return { from: start.toISOString(), to: end.toISOString() }
 }
 
+function dateKey(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
 function App() {
   const [user, setUser] = useState<AuthUser | null>(() => {
     const stored = localStorage.getItem('finance-user')
@@ -358,6 +364,7 @@ function App() {
 
         {activeSection === 'objetivos' && <section className="panel transactions-page">
           <div className="section-intro"><div><h2>Tus objetivos</h2><p>Ahorra con una meta clara y mide tu progreso.</p></div><button className="primary-button" onClick={() => setShowGoalForm(true)}>+ Crear objetivo</button></div>
+          <GoalCalendar goals={goals} onEditGoal={setEditingGoal} />
           {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><div className="goal-actions"><button className="edit-button" onClick={() => setEditingGoal(goal)}>Editar</button><button className="delete-button" title="Eliminar" onClick={() => void handleDeleteGoal(goal)}>×</button></div></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
         </section>}
 
@@ -444,6 +451,73 @@ function PaymentModal({ categories, onClose, onSubmit }: { categories: Category[
     <label>Frecuencia<select name="frequency" defaultValue="MONTHLY"><option value="ONCE">Una vez</option><option value="WEEKLY">Semanal</option><option value="MONTHLY">Mensual</option></select></label>
     <button className="primary-button full" type="submit">Programar pago</button>
   </form></Modal>
+}
+
+function GoalCalendar({ goals, onEditGoal }: { goals: Goal[]; onEditGoal: (goal: Goal) => void }) {
+  const [month, setMonth] = useState(() => {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), 1)
+  })
+  const [selectedDate, setSelectedDate] = useState(() => new Date())
+  const firstDayOffset = (month.getDay() + 6) % 7
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  const cellCount = Math.ceil((firstDayOffset + daysInMonth) / 7) * 7
+  const days = Array.from({ length: cellCount }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index - firstDayOffset + 1))
+  const monthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(month)
+  const selectedKey = dateKey(selectedDate)
+  const selectedGoals = goals.filter((goal) => goal.deadline === selectedKey)
+  const todayKey = dateKey(new Date())
+  const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+
+  function showMonth(date: Date) {
+    const nextMonth = new Date(date.getFullYear(), date.getMonth(), 1)
+    setMonth(nextMonth)
+    setSelectedDate(nextMonth)
+  }
+
+  return <div className="goal-calendar">
+    <div className="calendar-toolbar">
+      <div><h3>Calendario de objetivos</h3><p>Fechas límite de tus metas</p></div>
+      <div className="calendar-month-controls">
+        <button className="calendar-nav" aria-label="Mes anterior" onClick={() => showMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button>
+        <strong>{monthLabel}</strong>
+        <button className="calendar-nav" aria-label="Mes siguiente" onClick={() => showMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button>
+        <button className="calendar-today" onClick={() => showMonth(new Date())}>Hoy</button>
+      </div>
+    </div>
+    <div className="goal-calendar-grid">
+      <div className="calendar-month">
+        <div className="calendar-days">
+          {weekdays.map((weekday) => <span className="calendar-weekday" key={weekday}>{weekday}</span>)}
+          {days.map((day) => {
+            const key = dateKey(day)
+            const dayGoals = goals.filter((goal) => goal.deadline === key)
+            const isCurrentMonth = day.getMonth() === month.getMonth()
+            return <button
+              aria-label={`${new Intl.DateTimeFormat('es-ES', { dateStyle: 'full' }).format(day)}${dayGoals.length ? `, ${dayGoals.length} ${dayGoals.length === 1 ? 'objetivo' : 'objetivos'}` : ''}`}
+              aria-pressed={key === selectedKey}
+              className={`calendar-day${isCurrentMonth ? '' : ' outside-month'}${key === selectedKey ? ' selected' : ''}${key === todayKey ? ' today' : ''}`}
+              key={key}
+              onClick={() => {
+                setSelectedDate(day)
+                if (!isCurrentMonth) setMonth(new Date(day.getFullYear(), day.getMonth(), 1))
+              }}
+            >
+              <span className="calendar-day-number">{day.getDate()}</span>
+              <span className="calendar-goal-markers">{dayGoals.slice(0, 2).map((goal) => <span className="calendar-goal-marker" key={goal.id}>{goal.name}</span>)}{dayGoals.length > 2 && <span className="calendar-more">+{dayGoals.length - 2} más</span>}</span>
+            </button>
+          })}
+        </div>
+      </div>
+      <aside className="calendar-agenda">
+        <p className="eyebrow">OBJETIVOS DEL DÍA</p>
+        <h4>{new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).format(selectedDate)}</h4>
+        {selectedGoals.length === 0
+          ? <p className="calendar-empty">No hay objetivos con fecha límite este día.</p>
+          : <div className="calendar-agenda-list">{selectedGoals.map((goal) => <button className="calendar-agenda-goal" key={goal.id} onClick={() => onEditGoal(goal)}><strong>{goal.name}</strong><span>{money.format(goal.savedAmount)} de {money.format(goal.targetAmount)}</span><small>Editar objetivo ›</small></button>)}</div>}
+      </aside>
+    </div>
+  </div>
 }
 
 function GoalModal({ goal, onClose, onSubmit }: { goal?: Goal; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
