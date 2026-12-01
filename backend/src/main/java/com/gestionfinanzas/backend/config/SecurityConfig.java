@@ -22,6 +22,13 @@ public class SecurityConfig {
     BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver headerResolver = new DefaultBearerTokenResolver();
         return request -> {
+            String requestUri = request.getRequestURI();
+            if (requestUri.equals("/api/v1/auth/csrf")
+                    || requestUri.equals("/api/v1/auth/login")
+                    || requestUri.equals("/api/v1/auth/register")) {
+                return null;
+            }
+
             Cookie[] cookies = request.getCookies();
             if (cookies != null) {
                 for (Cookie cookie : cookies) {

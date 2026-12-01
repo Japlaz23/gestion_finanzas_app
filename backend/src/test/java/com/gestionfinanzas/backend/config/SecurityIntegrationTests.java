@@ -47,6 +47,32 @@ class SecurityIntegrationTests {
     }
 
     @Test
+    void expiredSessionCookieDoesNotBlockLogin() throws Exception {
+        Cookie staleSessionCookie = new Cookie("FINANCE_SESSION", "expired.jwt.token");
+        MvcResult csrfResult = mockMvc.perform(get("/api/v1/auth/csrf")
+                        .cookie(staleSessionCookie))
+                .andExpect(status().isOk())
+                .andReturn();
+        Cookie csrfCookie = csrfResult.getResponse().getCookie("XSRF-TOKEN");
+        Matcher csrfTokenMatcher = Pattern.compile("\"token\":\"([^\"]+)\"")
+                .matcher(csrfResult.getResponse().getContentAsString());
+        if (!csrfTokenMatcher.find()) {
+            throw new AssertionError("CSRF response did not contain a token");
+        }
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .cookie(staleSessionCookie, csrfCookie)
+                        .header("X-XSRF-TOKEN", csrfTokenMatcher.group(1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"missing-%s@example.com","password":"testing-password"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"))
+                .andExpect(jsonPath("$.error").value("El correo o la contraseña no son correctos"));
+    }
+
+    @Test
     void httpOnlySessionCookieAuthorizesAndScopesApiRequests() throws Exception {
         MvcResult csrfResult = mockMvc.perform(get("/api/v1/auth/csrf"))
                 .andExpect(status().isOk())
