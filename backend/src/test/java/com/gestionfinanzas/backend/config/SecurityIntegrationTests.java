@@ -27,6 +27,8 @@ class SecurityIntegrationTests {
     void protectedEndpointsRejectRequestsWithoutJwt() throws Exception {
         mockMvc.perform(get("/api/v1/categories"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/banking/connections"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

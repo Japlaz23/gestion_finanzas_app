@@ -7,6 +7,32 @@ create table if not exists users (
     password_hash varchar(255) not null
 );
 
+create table if not exists bank_authorization_requests (
+    state varchar(64) primary key,
+    user_id uuid not null,
+    aspsp_name varchar(160) not null,
+    country char(2) not null,
+    expires_at timestamptz not null,
+    constraint bank_authorization_user_fk foreign key (user_id) references users (id) on delete cascade
+);
+
+create index if not exists bank_authorization_requests_expiry_idx
+    on bank_authorization_requests (expires_at);
+
+create table if not exists bank_connections (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null,
+    aspsp_name varchar(160) not null,
+    country char(2) not null,
+    session_ciphertext text not null,
+    access_valid_until timestamptz,
+    created_at timestamptz not null default now(),
+    constraint bank_connections_user_fk foreign key (user_id) references users (id) on delete cascade
+);
+
+create index if not exists bank_connections_user_created_idx
+    on bank_connections (user_id, created_at desc);
+
 create table if not exists categories (
     id uuid primary key default gen_random_uuid(),
     user_id uuid null,

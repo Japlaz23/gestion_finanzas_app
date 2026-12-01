@@ -1,5 +1,9 @@
 package com.gestionfinanzas.backend.api;
 
+import com.gestionfinanzas.backend.banking.BankAuthorizationException;
+import com.gestionfinanzas.backend.banking.BankConnectionNotFoundException;
+import com.gestionfinanzas.backend.banking.BankingConfigurationException;
+import com.gestionfinanzas.backend.banking.BankingProviderException;
 import com.gestionfinanzas.backend.category.DuplicateCategoryException;
 import com.gestionfinanzas.backend.transaction.TransactionNotFoundException;
 import com.gestionfinanzas.backend.transaction.UserNotFoundException;
@@ -30,5 +34,29 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleBadRequest(IllegalArgumentException exception) {
         return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(BankConnectionNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleBankConnectionNotFound(
+            BankConnectionNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(BankAuthorizationException.class)
+    public ResponseEntity<Map<String, String>> handleBankAuthorization(BankAuthorizationException exception) {
+        return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(BankingConfigurationException.class)
+    public ResponseEntity<Map<String, String>> handleBankingConfiguration(
+            BankingConfigurationException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(BankingProviderException.class)
+    public ResponseEntity<Map<String, String>> handleBankingProvider(BankingProviderException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("error", "Enable Banking no pudo completar la solicitud"));
     }
 }

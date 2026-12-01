@@ -104,6 +104,11 @@ JWT_SECRET=<base64-random-secret-at-least-32-bytes>
 JWT_EXPIRATION=PT1H
 COOKIE_SECURE=true
 COOKIE_SAME_SITE=None
+ENABLE_BANKING_APP_ID=<enable-banking-app-id>
+ENABLE_BANKING_PRIVATE_KEY_PATH=<mounted-secret-file-path>
+ENABLE_BANKING_REDIRECT_URL=https://<backend-host>/api/v1/banking/enablebanking/callback
+ENABLE_BANKING_FRONTEND_RETURN_URL=https://<frontend-host>
+BANK_DATA_ENCRYPTION_KEY=<base64-random-32-byte-key>
 ```
 
 Render proporciona automáticamente la variable `PORT`; el backend ya está
@@ -117,6 +122,57 @@ incluyas en el repositorio ni en variables `VITE_*`. `COOKIE_SECURE=true` y
 `COOKIE_SAME_SITE=None` son necesarios para que la cookie de sesión funcione
 entre los dominios de Vercel y Render. Limita `APP_CORS_ALLOWED_ORIGINS` a los
 orígenes exactos de los frontends autorizados.
+
+### Enable Banking (solo lectura)
+
+La app permite consultar entidades disponibles, iniciar el consentimiento en el
+banco, mostrar cuentas/saldos y consultar movimientos recientes. El usuario
+autoriza el acceso directamente con su entidad; la aplicación no recibe sus
+credenciales bancarias. No se inician pagos ni se importan los movimientos a la
+tabla del libro manual.
+
+1. Crea una aplicación en el [panel de Enable Banking](https://enablebanking.com/cp/applications)
+   y registra el certificado público. Enable Banking proporciona el `app_id`.
+   Para empezar, registra la aplicación en `SANDBOX`; el uso en producción
+   requiere la activación del proveedor y cumplir sus requisitos de privacidad
+   y contrato.
+2. Desde un directorio seguro fuera del repositorio, genera una clave RSA
+   privada y el certificado público. La clave privada debe permanecer
+   únicamente en el backend:
+
+   ```text
+   openssl genrsa -out enablebanking-private.key 4096
+   openssl req -new -x509 -days 365 -key enablebanking-private.key -out public.crt -subj "/CN=gestion-finanzas"
+   openssl rand -base64 32
+   ```
+
+   Sube `public.crt` al panel. La última orden genera `BANK_DATA_ENCRYPTION_KEY`;
+   guarda el resultado como secreto independiente de la contraseña de Supabase
+   y de la clave privada.
+3. Registra como URL de retorno la URL pública del backend terminada en
+   `/api/v1/banking/enablebanking/callback`. Para desarrollo local usa
+   `http://localhost:8080/api/v1/banking/enablebanking/callback` si el entorno
+   del proveedor permite localhost.
+4. Configura en el backend `ENABLE_BANKING_APP_ID`,
+   `ENABLE_BANKING_PRIVATE_KEY_PATH`, `ENABLE_BANKING_REDIRECT_URL`,
+   `ENABLE_BANKING_FRONTEND_RETURN_URL` y `BANK_DATA_ENCRYPTION_KEY`. En
+   Render monta la clave privada como archivo secreto y configura su ruta; no
+   pongas la clave privada ni `BANK_DATA_ENCRYPTION_KEY` en el frontend, en
+   `VITE_*` ni en `frontend/.env`.
+5. Vuelve a ejecutar `backend/src/main/resources/schema.sql` en Supabase para
+   crear las tablas de autorizaciones/conexiones si la base ya existía.
+
+El identificador de sesión de Enable Banking se guarda cifrado con AES-256-GCM;
+la clave de cifrado se configura por separado de la base de datos. Cuentas,
+saldos y movimientos se consultan en vivo y no se persisten en la aplicación.
+En producción, las comunicaciones deben ir por HTTPS. Conserva una copia
+segura y estable de `BANK_DATA_ENCRYPTION_KEY`: si se pierde o se cambia sin
+volver a cifrar los datos, las sesiones guardadas no se podrán descifrar. Al
+desconectar, se cierra la sesión del proveedor y se elimina el registro local.
+El consentimiento solicitado dura 90 días; si el banco lo revoca o caduca, hay
+que volver a enlazar la cuenta. Las solicitudes se firman en el backend con JWT
+RS256, conforme a la
+[documentación de Enable Banking](https://enablebanking.com/docs/api/reference/).
 
 ## App Android
 
@@ -139,8 +195,9 @@ El perfil `supabase` usa `ddl-auto=validate`: comprueba que las tablas existen,
 pero no modifica la base de datos. Ejecuta primero
 [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql)
 en el SQL Editor de Supabase. Si ya tenías una base de datos, vuelve a ejecutar
-el script para crear el historial de aportaciones y registrar el saldo inicial
-existente de los objetivos que todavía no tengan movimientos.
+el script para crear las tablas del historial de objetivos y de las conexiones
+bancarias, y registrar el saldo inicial existente de los objetivos que todavía
+no tengan movimientos.
 
 ## Autenticación y API
 
@@ -203,3 +260,22 @@ Ocio, Electrónicos y Otros. El esquema está en
   positivo y `note` opcional; el saldo y el registro se guardan juntos y no se
   permite superar el importe objetivo.
 - `DELETE /api/v1/goals/<id>` elimina un objetivo propio.
+
+### Cuentas bancarias
+
+- `GET /api/v1/banking/aspsps?country=ES` devuelve entidades con soporte AIS
+  para el país solicitado.
+- `POST /api/v1/banking/authorizations` recibe `aspspName` y `country` y
+  devuelve la URL a la que se redirige al usuario para dar su consentimiento.
+- `GET /api/v1/banking/connections` consulta las cuentas y saldos de las
+  conexiones propias.
+- `GET /api/v1/banking/connections/<id>/transactions?accountUid=<uid>&from=<date>&to=<date>`
+  devuelve movimientos del intervalo solicitado (por defecto, los últimos 30
+  días).
+- `DELETE /api/v1/banking/connections/<id>` revoca la sesión y desconecta la
+  cuenta.
+
+El callback de Enable Banking usa un `state` aleatorio de un solo uso y es la
+única ruta bancaria pública; las demás requieren la sesión JWT del usuario.
+Los movimientos de banco no se mezclan con el libro manual ni se guardan en la
+base de datos.

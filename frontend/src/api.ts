@@ -7,6 +7,9 @@ import type {
   Goal,
   GoalContribution,
   AddGoalContributionResult,
+  BankAspsp,
+  BankConnection,
+  BankTransaction,
   ScheduledPayment,
   Summary,
   Transaction,
@@ -183,4 +186,33 @@ export function addGoalContribution(
     method: 'POST',
     body: JSON.stringify({ amount, note: note.trim() || null }),
   })
+}
+
+export function getBankAspsps(country: string): Promise<BankAspsp[]> {
+  return request(`/banking/aspsps?${new URLSearchParams({ country })}`)
+}
+
+export function startBankAuthorization(aspspName: string, country: string): Promise<{ authorizationUrl: string }> {
+  return request('/banking/authorizations', {
+    method: 'POST',
+    body: JSON.stringify({ aspspName, country }),
+  })
+}
+
+export function getBankConnections(): Promise<BankConnection[]> {
+  return request('/banking/connections')
+}
+
+export function getBankTransactions(
+  connectionId: string,
+  accountUid: string,
+  from: string,
+  to: string,
+): Promise<BankTransaction[]> {
+  const params = new URLSearchParams({ accountUid, from, to })
+  return request(`/banking/connections/${encodeURIComponent(connectionId)}/transactions?${params}`)
+}
+
+export function disconnectBank(id: string): Promise<void> {
+  return request(`/banking/connections/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

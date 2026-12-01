@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { sileo } from 'sileo'
+import BankingSection from './BankingSection'
 import {
   createCategory,
   addGoalContribution,
@@ -64,7 +65,9 @@ function App() {
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [goalActivity, setGoalActivity] = useState<{ goal: Goal; tab: 'contribute' | 'history' } | null>(null)
   const [showAllTransactions, setShowAllTransactions] = useState(false)
-  const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos'>('resumen')
+  const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos' | 'bancos'>(
+    () => new URLSearchParams(window.location.search).has('banking') ? 'bancos' : 'resumen',
+  )
   const [transactionFilter, setTransactionFilter] = useState<'ALL' | TransactionType>('ALL')
   const [transactionSearch, setTransactionSearch] = useState('')
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('finance-theme') === 'dark')
@@ -308,6 +311,7 @@ function App() {
           <button className={`nav-item ${activeSection === 'categorias' ? 'active' : ''}`} onClick={() => setActiveSection('categorias')}><span>⊞</span> Categorías</button>
           <button className={`nav-item ${activeSection === 'pagos' ? 'active' : ''}`} onClick={() => setActiveSection('pagos')}><span>◷</span> Pagos programados</button>
           <button className={`nav-item ${activeSection === 'objetivos' ? 'active' : ''}`} onClick={() => setActiveSection('objetivos')}><span>◎</span> Objetivos</button>
+          <button className={`nav-item ${activeSection === 'bancos' ? 'active' : ''}`} onClick={() => setActiveSection('bancos')}><span>€</span> Cuentas bancarias</button>
         </nav>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon">✦</span><strong>Pequeños pasos</strong><p>Registrar tus gastos es el primer paso para tener el control.</p></div>
@@ -317,7 +321,7 @@ function App() {
 
       <main className="content">
         <header className="topbar">
-          <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : activeSection === 'pagos' ? 'Pagos programados' : activeSection === 'objetivos' ? 'Objetivos' : 'Resumen'}</h1></div>
+          <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : activeSection === 'pagos' ? 'Pagos programados' : activeSection === 'objetivos' ? 'Objetivos' : activeSection === 'bancos' ? 'Cuentas bancarias' : 'Resumen'}</h1></div>
           <div className="header-actions">
             <div className="user-field"><span>Sesión iniciada</span><strong>{user.name}</strong></div>
             <button className="theme-toggle" onClick={() => setDarkMode((current) => !current)} aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>{darkMode ? '☀ Claro' : '☾ Oscuro'}</button>
@@ -394,6 +398,8 @@ function App() {
           <GoalCalendar goals={goals} onEditGoal={setEditingGoal} />
           {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><div className="goal-actions"><button className="contribute-button" onClick={() => setGoalActivity({ goal, tab: 'contribute' })}>+ Añadir dinero</button><button className="edit-button" onClick={() => setGoalActivity({ goal, tab: 'history' })}>Historial</button><button className="edit-button" onClick={() => setEditingGoal(goal)}>Editar</button><button className="delete-button" title="Eliminar" onClick={() => void handleDeleteGoal(goal)}>×</button></div></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
         </section>}
+
+        {activeSection === 'bancos' && <BankingSection />}
 
       </main>
 
