@@ -48,8 +48,7 @@ conectado a PostgreSQL de Supabase.
 
 ## Puesta en marcha
 
-1. En Supabase, abre el SQL Editor y ejecuta `backend/src/main/resources/schema.sql`.
-2. Configura las variables de entorno del backend:
+1. Configura las variables de entorno del backend:
 
 ```text
 SUPABASE_DB_URL=jdbc:postgresql://<host>:5432/postgres?sslmode=require
@@ -77,7 +76,10 @@ $env:SUPABASE_DB_PASSWORD = "tu-contraseña-de-base-de-datos"
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=supabase"
 ```
 
-La API queda disponible en `http://localhost:8080`.
+Al arrancar con el perfil `supabase`, el backend ejecuta `schema.sql` antes de
+validar las entidades JPA. El script es idempotente, por lo que también crea las
+tablas bancarias que falten en una base existente. La API queda disponible en
+`http://localhost:8080`.
 
 ### Publicar el backend en Render
 
@@ -159,8 +161,9 @@ tabla del libro manual.
    Render monta la clave privada como archivo secreto y configura su ruta; no
    pongas la clave privada ni `BANK_DATA_ENCRYPTION_KEY` en el frontend, en
    `VITE_*` ni en `frontend/.env`.
-5. Vuelve a ejecutar `backend/src/main/resources/schema.sql` en Supabase para
-   crear las tablas de autorizaciones/conexiones si la base ya existía.
+5. Al redeplegar, el backend ejecuta `schema.sql` y crea las tablas que falten
+   antes de iniciar JPA. No es necesario ejecutar el script manualmente en
+   Supabase.
 
 El identificador de sesión de Enable Banking se guarda cifrado con AES-256-GCM;
 la clave de cifrado se configura por separado de la base de datos. Cuentas,
@@ -191,12 +194,11 @@ cd mobile
 Sustituye `192.168.1.38` por la IP local del ordenador. Si no conecta, permite
 el puerto TCP `8080` en el firewall de Windows.
 
-El perfil `supabase` usa `ddl-auto=validate`: comprueba que las tablas existen,
-pero no modifica la base de datos. Ejecuta primero
+El perfil `supabase` ejecuta
 [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql)
-en el SQL Editor de Supabase. Si ya tenías una base de datos, vuelve a ejecutar
-el script para crear las tablas del historial de objetivos y de las conexiones
-bancarias, y registrar el saldo inicial existente de los objetivos que todavía
+antes de iniciar JPA y luego usa `ddl-auto=validate` para comprobar que las
+entidades coinciden con la base de datos. El script es idempotente: crea las
+tablas e índices que falten y registra el saldo inicial de objetivos que todavía
 no tengan movimientos.
 
 ## Autenticación y API
