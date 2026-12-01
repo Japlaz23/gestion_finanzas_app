@@ -10,14 +10,17 @@ import {
   deleteScheduledPayment,
   deleteTransaction,
   getCategories,
+  getCurrentUser,
   getGoals,
   getGoalContributions,
   getScheduledPayments,
   getSummary,
   getTransactions,
   login,
+  logout as logoutRequest,
   register,
   updateGoal,
+  ApiError,
 } from './api'
 import type { AddGoalContributionResult, AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, GoalContribution, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionType, UpdateGoal } from './types'
 
@@ -42,17 +45,9 @@ function dateKey(date: Date) {
 }
 
 function App() {
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    const stored = localStorage.getItem('finance-user')
-    if (!stored) return null
-    try {
-      return JSON.parse(stored) as AuthUser
-    } catch {
-      localStorage.removeItem('finance-user')
-      return null
-    }
-  })
-  const userId = user?.id ?? ''
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authLoadError, setAuthLoadError] = useState('')
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -79,17 +74,31 @@ function App() {
     localStorage.setItem('finance-theme', darkMode ? 'dark' : 'light')
   }, [darkMode])
 
+  useEffect(() => {
+    let active = true
+    getCurrentUser().then((authenticatedUser) => {
+      if (active) setUser(authenticatedUser)
+    }).catch((requestError: unknown) => {
+      if (active && (!(requestError instanceof ApiError) || requestError.status !== 401)) {
+        setAuthLoadError(errorMessage(requestError, 'No se pudo verificar la sesión.'))
+      }
+    }).finally(() => {
+      if (active) setAuthLoading(false)
+    })
+    return () => { active = false }
+  }, [])
+
   const loadData = useCallback(async () => {
-    if (!userId) return
+    if (!user) return
     setLoading(true)
     setError('')
     try {
       const [loadedTransactions, loadedCategories, loadedSummary, loadedPayments, loadedGoals] = await Promise.all([
-        getTransactions(userId),
-        getCategories(userId),
-        getSummary(userId, period.from, period.to),
-        getScheduledPayments(userId),
-        getGoals(userId),
+        getTransactions(),
+        getCategories(),
+        getSummary(period.from, period.to),
+        getScheduledPayments(),
+        getGoals(),
       ])
       setTransactions(loadedTransactions)
       setCategories(loadedCategories)
@@ -101,25 +110,29 @@ function App() {
     } finally {
       setLoading(false)
     }
-  }, [period, userId])
+  }, [period, user])
 
   useEffect(() => {
     if (user) void loadData()
-  }, [loadData, user, userId])
+  }, [loadData, user])
 
   function saveUser(authenticatedUser: AuthUser) {
-    localStorage.setItem('finance-user', JSON.stringify(authenticatedUser))
+    setAuthLoadError('')
     setUser(authenticatedUser)
   }
 
-  function logout() {
-    localStorage.removeItem('finance-user')
-    setUser(null)
-    setTransactions([])
-    setCategories([])
-    setSummary(null)
-    setScheduledPayments([])
-    setGoals([])
+  async function logout() {
+    try {
+      await logoutRequest()
+      setUser(null)
+      setTransactions([])
+      setCategories([])
+      setSummary(null)
+      setScheduledPayments([])
+      setGoals([])
+    } catch (requestError) {
+      sileo.error({ title: 'No se pudo cerrar la sesión', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
+    }
   }
 
   function openTransactionForm(type?: TransactionType) {
@@ -138,7 +151,7 @@ function App() {
       occurredAt: new Date(`${String(form.get('date'))}T12:00:00`).toISOString(),
     }
     try {
-      await createTransaction(userId, payload)
+      await createTransaction(payload)
       setShowForm(false)
       await loadData()
       sileo.success({
@@ -155,7 +168,7 @@ function App() {
     const name = String(new FormData(event.currentTarget).get('name')).trim()
     if (!name) return
     try {
-      await createCategory(userId, name)
+      await createCategory(name)
       setShowCategoryForm(false)
       await loadData()
       sileo.success({ title: 'Categoría creada', description: `Se ha añadido “${name}”.` })
@@ -167,7 +180,7 @@ function App() {
   async function handleDelete(transaction: Transaction) {
     if (!window.confirm('¿Eliminar este movimiento?')) return
     try {
-      await deleteTransaction(userId, transaction.id)
+      await deleteTransaction(transaction.id)
       await loadData()
       sileo.success({ title: 'Movimiento eliminado' })
     } catch (requestError) {
@@ -186,7 +199,7 @@ function App() {
         frequency: form.get('frequency') as PaymentFrequency,
       }
       try {
-        await createScheduledPayment(userId, payload)
+        await createScheduledPayment(payload)
         setShowPaymentForm(false)
         await loadData()
         sileo.success({ title: 'Pago programado', description: `“${payload.name}” se ha guardado correctamente.` })
@@ -205,7 +218,7 @@ function App() {
         deadline: String(form.get('deadline') || ''),
       }
       try {
-        await createGoal(userId, payload)
+        await createGoal(payload)
         setShowGoalForm(false)
         await loadData()
         sileo.success({ title: 'Objetivo creado', description: `“${payload.name}” ya está en tu lista.` })
@@ -225,7 +238,7 @@ function App() {
         deadline: String(form.get('deadline') || ''),
       }
       try {
-        await updateGoal(userId, editingGoal.id, payload)
+        await updateGoal(editingGoal.id, payload)
         setEditingGoal(null)
         await loadData()
         sileo.success({ title: 'Objetivo actualizado', description: `“${payload.name}” se ha guardado correctamente.` })
@@ -235,7 +248,7 @@ function App() {
   }
 
   async function handleGoalContribution(goalId: string, amount: number, note: string): Promise<AddGoalContributionResult> {
-      const result = await addGoalContribution(userId, goalId, amount, note)
+      const result = await addGoalContribution(goalId, amount, note)
       setGoals((current) => current.map((goal) => goal.id === result.goal.id ? result.goal : goal))
       sileo.success({ title: 'Aportación añadida', description: `Has añadido ${money.format(amount)} a “${result.goal.name}”.` })
       return result
@@ -244,7 +257,7 @@ function App() {
   async function handleDeletePayment(payment: ScheduledPayment) {
       if (!window.confirm('¿Eliminar este pago programado?')) return
       try {
-        await deleteScheduledPayment(userId, payment.id)
+        await deleteScheduledPayment(payment.id)
         await loadData()
         sileo.success({ title: 'Pago eliminado' })
       } catch (requestError) {
@@ -255,7 +268,7 @@ function App() {
   async function handleDeleteGoal(goal: Goal) {
       if (!window.confirm('¿Eliminar este objetivo?')) return
       try {
-        await deleteGoal(userId, goal.id)
+        await deleteGoal(goal.id)
         await loadData()
         sileo.success({ title: 'Objetivo eliminado' })
       } catch (requestError) {
@@ -277,8 +290,12 @@ function App() {
     return matchesType && matchesSearch
   })
 
+  if (authLoading) {
+    return <main className="auth-page"><div className="auth-card">Comprobando sesión...</div></main>
+  }
+
   if (!user) {
-    return <AuthScreen onAuthenticated={saveUser} />
+    return <AuthScreen initialError={authLoadError} onAuthenticated={saveUser} />
   }
 
   return (
@@ -388,7 +405,6 @@ function App() {
       {goalActivity && <GoalContributionModal
         goal={goals.find((item) => item.id === goalActivity.goal.id) ?? goalActivity.goal}
         initialTab={goalActivity.tab}
-        userId={userId}
         onClose={() => setGoalActivity(null)}
         onContribute={handleGoalContribution}
       />}
@@ -396,9 +412,9 @@ function App() {
   )
 }
 
-function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: AuthUser) => void }) {
+function AuthScreen({ initialError, onAuthenticated }: { initialError: string; onAuthenticated: (user: AuthUser) => void }) {
   const [registerMode, setRegisterMode] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialError)
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -539,13 +555,11 @@ function GoalCalendar({ goals, onEditGoal }: { goals: Goal[]; onEditGoal: (goal:
 function GoalContributionModal({
   goal,
   initialTab,
-  userId,
   onClose,
   onContribute,
 }: {
   goal: Goal
   initialTab: 'contribute' | 'history'
-  userId: string
   onClose: () => void
   onContribute: (goalId: string, amount: number, note: string) => Promise<AddGoalContributionResult>
 }) {
@@ -566,7 +580,7 @@ function GoalContributionModal({
     let active = true
     setHistoryLoading(true)
     setHistoryError('')
-    getGoalContributions(userId, goal.id).then((entries) => {
+    getGoalContributions(goal.id).then((entries) => {
       if (active) setHistory(entries)
     }).catch((requestError: unknown) => {
       if (active) setHistoryError(errorMessage(requestError, 'No se pudo cargar el historial.'))
@@ -574,7 +588,7 @@ function GoalContributionModal({
       if (active) setHistoryLoading(false)
     })
     return () => { active = false }
-  }, [goal.id, historyAttempt, userId])
+  }, [goal.id, historyAttempt])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

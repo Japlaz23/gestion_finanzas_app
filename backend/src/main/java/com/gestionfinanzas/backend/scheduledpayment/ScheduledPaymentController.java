@@ -1,10 +1,13 @@
 package com.gestionfinanzas.backend.scheduledpayment;
 
+import com.gestionfinanzas.backend.config.CurrentUser;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,20 +27,20 @@ public class ScheduledPaymentController {
     }
 
     @GetMapping
-    public List<ScheduledPaymentDtos.Response> findAll(@RequestParam UUID userId) {
-        return service.findAll(userId);
+    public List<ScheduledPaymentDtos.Response> findAll(@AuthenticationPrincipal Jwt jwt) {
+        return service.findAll(CurrentUser.id(jwt));
     }
 
     @PostMapping
     public ResponseEntity<ScheduledPaymentDtos.Response> create(
-            @Valid @RequestBody ScheduledPaymentDtos.CreateRequest request) {
-        ScheduledPaymentDtos.Response response = service.create(request);
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ScheduledPaymentDtos.CreateRequest request) {
+        ScheduledPaymentDtos.Response response = service.create(CurrentUser.id(jwt), request);
         return ResponseEntity.created(URI.create("/api/v1/scheduled-payments/" + response.id())).body(response);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable UUID id, @RequestParam UUID userId) {
-        service.delete(userId, id);
+    public ResponseEntity<Void> delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        service.delete(CurrentUser.id(jwt), id);
         return ResponseEntity.noContent().build();
     }
 }

@@ -1,5 +1,6 @@
 package com.gestionfinanzas.backend.user;
 
+import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,5 +32,12 @@ public class AuthService {
                 .filter(item -> passwordEncoder.matches(request.password(), item.getPasswordHash()))
                 .orElseThrow(InvalidCredentialsException::new);
         return AuthDtos.UserResponse.from(user);
+    }
+
+    @Transactional(readOnly = true)
+    public AuthDtos.UserResponse findUser(UUID userId) {
+        return repository.findById(userId)
+                .map(AuthDtos.UserResponse::from)
+                .orElseThrow(InvalidCredentialsException::new);
     }
 }

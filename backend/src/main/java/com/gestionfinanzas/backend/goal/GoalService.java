@@ -28,14 +28,14 @@ public class GoalService {
     }
 
     @Transactional
-    public GoalDtos.Response create(GoalDtos.CreateRequest request) {
-        if (!userRepository.existsById(request.userId())) {
-            throw new UserNotFoundException(request.userId());
+    public GoalDtos.Response create(UUID userId, GoalDtos.CreateRequest request) {
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException(userId);
         }
         if (request.savedAmount().compareTo(request.targetAmount()) > 0) {
             throw new IllegalArgumentException("El progreso no puede superar el importe objetivo");
         }
-        Goal goal = new Goal(request.userId(), request.name().trim(), request.targetAmount(),
+        Goal goal = new Goal(userId, request.name().trim(), request.targetAmount(),
                 request.savedAmount(), request.deadline());
         Goal savedGoal = repository.save(goal);
         if (request.savedAmount().compareTo(BigDecimal.ZERO) > 0) {

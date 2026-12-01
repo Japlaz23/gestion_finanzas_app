@@ -28,11 +28,11 @@ public class TransactionService {
     }
 
     @Transactional
-    public TransactionDtos.Response create(TransactionDtos.CreateRequest request) {
-        if (!userRepository.existsById(request.userId())) {
-            throw new UserNotFoundException(request.userId());
+    public TransactionDtos.Response create(UUID userId, TransactionDtos.CreateRequest request) {
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException(userId);
         }
-        FinancialTransaction transaction = new FinancialTransaction(request.userId(), request.type(),
+        FinancialTransaction transaction = new FinancialTransaction(userId, request.type(),
                 request.amount(), request.category().trim(), request.description(), request.occurredAt());
         return TransactionDtos.Response.from(repository.save(transaction));
     }

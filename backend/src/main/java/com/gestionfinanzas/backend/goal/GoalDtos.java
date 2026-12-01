@@ -13,7 +13,6 @@ public final class GoalDtos {
     }
 
     public record CreateRequest(
-            @NotNull UUID userId,
             @NotBlank @Size(max = 120) String name,
             @NotNull @DecimalMin("0.01") BigDecimal targetAmount,
             @NotNull @DecimalMin("0.00") BigDecimal savedAmount,

@@ -24,11 +24,11 @@ public class ScheduledPaymentService {
     }
 
     @Transactional
-    public ScheduledPaymentDtos.Response create(ScheduledPaymentDtos.CreateRequest request) {
-        if (!userRepository.existsById(request.userId())) {
-            throw new UserNotFoundException(request.userId());
+    public ScheduledPaymentDtos.Response create(UUID userId, ScheduledPaymentDtos.CreateRequest request) {
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException(userId);
         }
-        ScheduledPayment payment = new ScheduledPayment(request.userId(), request.name().trim(),
+        ScheduledPayment payment = new ScheduledPayment(userId, request.name().trim(),
                 request.amount(), request.category().trim(), request.nextDueDate(), request.frequency());
         return ScheduledPaymentDtos.Response.from(repository.save(payment));
     }

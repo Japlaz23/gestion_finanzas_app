@@ -9,6 +9,7 @@ import retrofit2.http.Query
 
 data class AuthUser(val id: String, val name: String, val email: String)
 data class AuthRequest(val name: String? = null, val email: String, val password: String)
+data class AuthSession(val user: AuthUser, val accessToken: String)
 data class Transaction(
     val id: String,
     val type: String,
@@ -18,7 +19,6 @@ data class Transaction(
     val occurredAt: String
 )
 data class CreateTransaction(
-    val userId: String,
     val type: String,
     val amount: Double,
     val category: String,
@@ -35,27 +35,26 @@ data class Summary(
 data class CategoryTotal(val category: String, val type: String, val total: Double)
 
 interface FinanceApi {
-    @POST("auth/register")
-    suspend fun register(@Body request: AuthRequest): AuthUser
+    @POST("auth/mobile/register")
+    suspend fun register(@Body request: AuthRequest): AuthSession
 
-    @POST("auth/login")
-    suspend fun login(@Body request: AuthRequest): AuthUser
+    @POST("auth/mobile/login")
+    suspend fun login(@Body request: AuthRequest): AuthSession
 
     @GET("transactions")
-    suspend fun transactions(@Query("userId") userId: String): List<Transaction>
+    suspend fun transactions(): List<Transaction>
 
     @POST("transactions")
     suspend fun createTransaction(@Body transaction: CreateTransaction): Transaction
 
     @DELETE("transactions/{id}")
-    suspend fun deleteTransaction(@Path("id") id: String, @Query("userId") userId: String)
+    suspend fun deleteTransaction(@Path("id") id: String)
 
     @GET("categories")
-    suspend fun categories(@Query("userId") userId: String): List<Category>
+    suspend fun categories(): List<Category>
 
     @GET("summary")
     suspend fun summary(
-        @Query("userId") userId: String,
         @Query("from") from: String,
         @Query("to") to: String
     ): Summary
