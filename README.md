@@ -198,8 +198,9 @@ El perfil `supabase` ejecuta
 [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql)
 antes de iniciar JPA y luego usa `ddl-auto=validate` para comprobar que las
 entidades coinciden con la base de datos. El script es idempotente: crea las
-tablas e índices que falten y registra el saldo inicial de objetivos que todavía
-no tengan movimientos.
+tablas e índices que falten, normaliza el tipo de país de las conexiones
+bancarias existentes y registra el saldo inicial de objetivos que todavía no
+tengan movimientos.
 
 ## Autenticación y API
 
