@@ -109,8 +109,8 @@ public class PasswordResetService {
 
                 Si no lo has pedido tú, ignora este correo: tu contraseña no cambiará.
                 """.formatted(name, TOKEN_LIFETIME.toMinutes(), link);
-        String safeName = HtmlUtils.htmlEscape(name);
-        String safeLink = HtmlUtils.htmlEscape(link);
+        String safeName = HtmlUtils.htmlEscape(name, "UTF-8");
+        String safeLink = HtmlUtils.htmlEscape(link, "UTF-8");
         String html = """
                 <p>Hola %s:</p>
                 <p>Hemos recibido una solicitud para restablecer la contraseña de tu cuenta.</p>

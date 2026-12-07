@@ -27,7 +27,8 @@ public class SecurityConfig {
                     || requestUri.equals("/api/v1/auth/login")
                     || requestUri.equals("/api/v1/auth/register")
                     || requestUri.startsWith("/api/v1/auth/password/")
-                    || requestUri.equals("/api/v1/notifications/unsubscribe")) {
+                    || requestUri.equals("/api/v1/notifications/unsubscribe")
+                    || requestUri.startsWith("/api/v1/internal/")) {
                 return null;
             }
 
@@ -59,12 +60,14 @@ public class SecurityConfig {
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                         .ignoringRequestMatchers(
                                 request -> request.getHeader("Authorization") != null,
-                                request -> request.getRequestURI().startsWith("/api/v1/auth/mobile/")))
+                                request -> request.getRequestURI().startsWith("/api/v1/auth/mobile/"),
+                                // Lo llama un cron con una clave secreta, no un navegador con cookies.
+                                request -> request.getRequestURI().startsWith("/api/v1/internal/jobs/")))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/auth/register",
                                 "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset",
-                                "/api/v1/notifications/unsubscribe",
+                                "/api/v1/notifications/unsubscribe", "/api/v1/internal/jobs/**",
                                 "/api/v1/auth/mobile/**", "/api/v1/banking/enablebanking/callback", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer

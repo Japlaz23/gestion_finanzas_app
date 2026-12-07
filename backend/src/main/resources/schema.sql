@@ -30,6 +30,16 @@ create table if not exists notification_settings (
     constraint notification_settings_user_fk foreign key (user_id) references users (id) on delete cascade
 );
 
+create table if not exists notification_log (
+    id uuid primary key,
+    user_id uuid not null,
+    kind varchar(20) not null,
+    sent_for date not null,
+    created_at timestamptz not null,
+    constraint notification_log_user_fk foreign key (user_id) references users (id) on delete cascade,
+    constraint notification_log_unique unique (user_id, kind, sent_for)
+);
+
 create table if not exists bank_authorization_requests (
     state varchar(64) primary key,
     user_id uuid not null,
