@@ -39,6 +39,19 @@ public class FinancialTransaction {
     @Column(name = "occurred_at", nullable = false)
     private Instant occurredAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private TransactionSource source = TransactionSource.CASH;
+
+    @Column(name = "bank_connection_id")
+    private UUID bankConnectionId;
+
+    @Column(name = "bank_account_uid", length = 255)
+    private String bankAccountUid;
+
+    @Column(name = "external_id", length = 255)
+    private String externalId;
+
     protected FinancialTransaction() {
     }
 
@@ -50,6 +63,20 @@ public class FinancialTransaction {
         this.category = category;
         this.description = description;
         this.occurredAt = occurredAt;
+    }
+
+    /** Crea un movimiento importado de una cuenta bancaria. */
+    public static FinancialTransaction fromBank(UUID userId, TransactionType type, BigDecimal amount,
+                                                String category, String description, Instant occurredAt,
+                                                UUID bankConnectionId, String bankAccountUid,
+                                                String externalId) {
+        FinancialTransaction transaction = new FinancialTransaction(
+                userId, type, amount, category, description, occurredAt);
+        transaction.source = TransactionSource.BANK;
+        transaction.bankConnectionId = bankConnectionId;
+        transaction.bankAccountUid = bankAccountUid;
+        transaction.externalId = externalId;
+        return transaction;
     }
 
     public UUID getId() {
@@ -78,5 +105,21 @@ public class FinancialTransaction {
 
     public Instant getOccurredAt() {
         return occurredAt;
+    }
+
+    public TransactionSource getSource() {
+        return source;
+    }
+
+    public UUID getBankConnectionId() {
+        return bankConnectionId;
+    }
+
+    public String getBankAccountUid() {
+        return bankAccountUid;
+    }
+
+    public String getExternalId() {
+        return externalId;
     }
 }

@@ -27,11 +27,13 @@ public final class TransactionDtos {
             BigDecimal amount,
             String category,
             String description,
-            Instant occurredAt) {
+            Instant occurredAt,
+            TransactionSource source) {
 
         static Response from(FinancialTransaction transaction) {
             return new Response(transaction.getId(), transaction.getType(), transaction.getAmount(),
-                    transaction.getCategory(), transaction.getDescription(), transaction.getOccurredAt());
+                    transaction.getCategory(), transaction.getDescription(), transaction.getOccurredAt(),
+                    transaction.getSource());
         }
     }
 }
