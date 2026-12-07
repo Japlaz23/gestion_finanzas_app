@@ -22,11 +22,16 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class EnableBankingClient {
@@ -34,6 +39,11 @@ public class EnableBankingClient {
     private static final String API_BASE_URL = "https://api.enablebanking.com";
     private static final String ISSUER = "enablebanking.com";
     private static final String AUDIENCE = "api.enablebanking.com";
+    private static final Logger log = LoggerFactory.getLogger(EnableBankingClient.class);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Pattern SAFE_DETAIL = Pattern.compile("[^\\p{L}\\p{N} _.:,()'/-]");
+    private static final int MAX_LOGGED_BODY = 2000;
+    private static final int MAX_DETAIL = 160;
     private final RestClient restClient;
     private final EnableBankingProperties properties;
     private volatile RSAPrivateKey privateKey;
@@ -142,7 +152,17 @@ public class EnableBankingClient {
             return request.get();
         } catch (BankingException exception) {
             throw exception;
+        } catch (RestClientResponseException exception) {
+            String body = exception.getResponseBodyAsString();
+            log.warn("Enable Banking respondió HTTP {}: {}", exception.getStatusCode().value(),
+                    body.length() > MAX_LOGGED_BODY ? body.substring(0, MAX_LOGGED_BODY) + "…" : body);
+            String detail = providerErrorDetail(body);
+            throw new BankingProviderException(
+                    "Enable Banking rechazó la solicitud (HTTP " + exception.getStatusCode().value()
+                            + (detail.isEmpty() ? "" : ": " + detail) + ")",
+                    exception);
         } catch (RestClientException exception) {
+            log.warn("No se pudo contactar con Enable Banking: {}", exception.getMessage());
             throw new BankingProviderException(
                     "No se pudo completar la solicitud a Enable Banking", exception);
         }
@@ -154,6 +174,32 @@ public class EnableBankingClient {
             throw new BankingProviderException("Enable Banking devolvió una respuesta vacía", null);
         }
         return response;
+    }
+
+    /**
+     * Código o mensaje de error de una respuesta de Enable Banking, saneado para poder mostrarlo
+     * al usuario. Vacío si el cuerpo no es JSON o no trae ninguno.
+     */
+    static String providerErrorDetail(String body) {
+        if (body == null || body.isBlank()) {
+            return "";
+        }
+        JsonNode node;
+        try {
+            node = JSON.readTree(body);
+        } catch (RuntimeException exception) {
+            return "";
+        }
+        String detail = "";
+        for (String field : new String[] {"error", "message", "detail"}) {
+            JsonNode value = node.path(field);
+            if (value.isTextual() && !value.asText().isBlank()) {
+                detail = value.asText();
+                break;
+            }
+        }
+        detail = SAFE_DETAIL.matcher(detail).replaceAll(" ").replaceAll("\\s+", " ").trim();
+        return detail.length() > MAX_DETAIL ? detail.substring(0, MAX_DETAIL) + "…" : detail;
     }
 
     String createApplicationToken() {
