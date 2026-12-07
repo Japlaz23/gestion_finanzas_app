@@ -23,16 +23,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService service;
+    private final PasswordResetService passwordResetService;
     private final JwtTokenService tokenService;
     private final boolean cookieSecure;
     private final String cookieSameSite;
 
     public AuthController(
             AuthService service,
+            PasswordResetService passwordResetService,
             JwtTokenService tokenService,
             @Value("${app.security.cookie-secure:false}") boolean cookieSecure,
             @Value("${app.security.cookie-same-site:Lax}") String cookieSameSite) {
         this.service = service;
+        this.passwordResetService = passwordResetService;
         this.tokenService = tokenService;
         this.cookieSecure = cookieSecure;
         this.cookieSameSite = cookieSameSite;
@@ -77,6 +80,19 @@ public class AuthController {
     public AuthDtos.MobileSessionResponse loginMobile(@Valid @RequestBody AuthDtos.LoginRequest request) {
         AuthDtos.UserResponse user = service.login(request);
         return new AuthDtos.MobileSessionResponse(user, tokenService.issue(user.id()));
+    }
+
+    /** Siempre responde 204, exista o no la cuenta, para no revelar qué correos están registrados. */
+    @PostMapping("/password/forgot")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody AuthDtos.ForgotPasswordRequest request) {
+        passwordResetService.requestReset(request.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/password/reset")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody AuthDtos.ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.token(), request.password());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/logout")

@@ -25,7 +25,8 @@ public class SecurityConfig {
             String requestUri = request.getRequestURI();
             if (requestUri.equals("/api/v1/auth/csrf")
                     || requestUri.equals("/api/v1/auth/login")
-                    || requestUri.equals("/api/v1/auth/register")) {
+                    || requestUri.equals("/api/v1/auth/register")
+                    || requestUri.startsWith("/api/v1/auth/password/")) {
                 return null;
             }
 
@@ -61,6 +62,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/auth/register",
+                                "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset",
                                 "/api/v1/auth/mobile/**", "/api/v1/banking/enablebanking/callback", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
