@@ -60,7 +60,7 @@ public class SummaryService {
     }
 
     private SummaryDtos.Balances balances(UUID userId) {
-        BigDecimal cash = repository.netBalance(userId, TransactionSource.CASH, Instant.now());
+        BigDecimal cash = repository.netBalance(userId, TransactionSource.CASH);
         BigDecimal bank = null;
         Instant bankUpdatedAt = null;
         for (BankConnection connection : connectionRepository.findByUserId(userId)) {

@@ -101,6 +101,14 @@ class SummaryServiceIntegrationTest {
     }
 
     @Test
+    void cashBalanceIncludesMovementsLaterToday() {
+        // La app guarda los movimientos del día a mediodía; deben contar aunque aún no sea esa hora.
+        cash(TransactionType.INCOME, "40.00", "Otros", Instant.now().plusSeconds(6 * 3600));
+
+        assertThat(service.summarize(userId, FROM, TO, null).balances().cash()).isEqualByComparingTo("160.00");
+    }
+
+    @Test
     void bankBalanceIsNullWithoutSyncedConnections() {
         UUID otherUser = users.save(new User("Sin banco", "nobank-" + UUID.randomUUID() + "@example.com",
                 "hash")).getId();

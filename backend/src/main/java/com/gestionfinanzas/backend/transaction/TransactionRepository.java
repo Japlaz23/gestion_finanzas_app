@@ -37,16 +37,18 @@ public interface TransactionRepository extends JpaRepository<FinancialTransactio
                                         @Param("from") Instant from,
                                         @Param("to") Instant to);
 
-    /** Ingresos menos gastos de un origen desde siempre hasta {@code until}. */
+    /**
+     * Ingresos menos gastos de un origen, de todos sus movimientos. No se corta en "ahora": los
+     * movimientos de hoy se guardan a mediodía y deben contar aunque sea por la mañana.
+     */
     @Query("""
             select coalesce(sum(case when t.type = com.gestionfinanzas.backend.transaction.TransactionType.INCOME
                                      then t.amount else -t.amount end), 0)
             from FinancialTransaction t
-            where t.userId = :userId and t.source = :source and t.occurredAt < :until
+            where t.userId = :userId and t.source = :source
             """)
     java.math.BigDecimal netBalance(@Param("userId") UUID userId,
-                                    @Param("source") TransactionSource source,
-                                    @Param("until") Instant until);
+                                    @Param("source") TransactionSource source);
 
     interface SourceTotal {
         TransactionSource getSource();
