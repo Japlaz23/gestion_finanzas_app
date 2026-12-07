@@ -233,6 +233,22 @@ local; debe ser Base64 con al menos 32 bytes decodificados. En local, las
 cookies usan `COOKIE_SECURE=false` y `COOKIE_SAME_SITE=Lax`; en producción
 configura los valores indicados en la sección de Render.
 
+### Recuperar la contraseña
+
+En la pantalla de inicio de sesión, "¿Olvidaste tu contraseña?" llama a
+`POST /api/v1/auth/password/forgot` con `email`. Siempre responde `204` (exista o
+no la cuenta) y, si existe, envía un enlace `APP_FRONTEND_URL/#reset=<token>` de
+un solo uso que caduca en 30 minutos (máximo uno por minuto). La nueva contraseña
+se guarda con `POST /api/v1/auth/password/reset` (`token`, `password`). En la
+base de datos solo se guarda el hash del token.
+
+El correo se envía con la API HTTP de [Brevo](https://www.brevo.com/): el plan
+gratuito de Render bloquea los puertos SMTP. Configura en Render
+`BREVO_API_KEY`, `MAIL_FROM_EMAIL` (un remitente verificado en Brevo),
+`MAIL_FROM_NAME` y `APP_FRONTEND_URL` (la URL pública del frontend). En local,
+sin Brevo, `MAIL_LOG_RESET_LINKS=true` escribe el enlace en el log; no lo
+actives en producción.
+
 La cookie se elimina al cerrar sesión, pero los JWT Bearer ya emitidos no se
 revocan en el servidor: siguen siendo válidos hasta `JWT_EXPIRATION` (por
 defecto, una hora). No habilites integraciones bancarias reales hasta definir

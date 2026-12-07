@@ -33,4 +33,12 @@ public final class AuthDtos {
 
     public record CsrfResponse(String token) {
     }
+
+    public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 255) String email) {
+    }
+
+    public record ResetPasswordRequest(
+            @NotBlank @Size(max = 128) String token,
+            @NotBlank @Size(min = 8, max = 72) String password) {
+    }
 }

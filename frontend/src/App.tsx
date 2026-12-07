@@ -10,6 +10,7 @@ import {
   deleteGoal,
   deleteScheduledPayment,
   deleteTransaction,
+  forgotPassword,
   getCategories,
   getCurrentUser,
   getGoals,
@@ -20,6 +21,7 @@ import {
   login,
   logout as logoutRequest,
   register,
+  resetPassword,
   updateGoal,
   ApiError,
 } from './api'
@@ -40,6 +42,14 @@ function rangeDates() {
   return { from: start.toISOString(), to: end.toISOString() }
 }
 
+/** Lee y quita de la URL el token de "#reset=..." del correo de recuperación. */
+function takeResetToken(): string | null {
+  const match = window.location.hash.match(/^#reset=([A-Za-z0-9_-]+)$/)
+  if (!match) return null
+  window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`)
+  return match[1]
+}
+
 function dateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -50,6 +60,8 @@ function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [authLoadError, setAuthLoadError] = useState('')
+  const [resetToken, setResetToken] = useState<string | null>(takeResetToken)
+  const [authNotice, setAuthNotice] = useState('')
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -297,12 +309,16 @@ function App() {
     return matchesType && matchesSource && matchesSearch
   })
 
+  if (resetToken) {
+    return <ResetPasswordScreen token={resetToken} onDone={(notice) => { setResetToken(null); setAuthNotice(notice) }} />
+  }
+
   if (authLoading) {
     return <main className="auth-page"><div className="auth-card">Comprobando sesión...</div></main>
   }
 
   if (!user) {
-    return <AuthScreen initialError={authLoadError} onAuthenticated={saveUser} />
+    return <AuthScreen initialError={authLoadError} initialNotice={authNotice} onAuthenticated={saveUser} />
   }
 
   return (
@@ -426,29 +442,111 @@ function App() {
   )
 }
 
-function AuthScreen({ initialError, onAuthenticated }: { initialError: string; onAuthenticated: (user: AuthUser) => void }) {
-  const [registerMode, setRegisterMode] = useState(false)
+type AuthMode = 'login' | 'register' | 'forgot'
+
+function AuthBrand() {
+  return <div className="brand auth-brand"><span className="brand-mark">+</span><span>números</span></div>
+}
+
+function AuthScreen({ initialError, initialNotice, onAuthenticated }: { initialError: string; initialNotice: string; onAuthenticated: (user: AuthUser) => void }) {
+  const [mode, setMode] = useState<AuthMode>('login')
   const [error, setError] = useState(initialError)
+  const [notice, setNotice] = useState(initialNotice)
   const [loading, setLoading] = useState(false)
+
+  function switchMode(next: AuthMode) {
+    setMode(next)
+    setError('')
+    setNotice('')
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    const email = String(form.get('email'))
     setLoading(true)
     setError('')
+    setNotice('')
     try {
-      const authenticatedUser = registerMode
-        ? await register(String(form.get('name')), String(form.get('email')), String(form.get('password')))
-        : await login(String(form.get('email')), String(form.get('password')))
+      if (mode === 'forgot') {
+        await forgotPassword(email)
+        setNotice('Si existe una cuenta con ese correo, te hemos enviado un enlace para restablecer la contraseña. Revisa también la carpeta de spam.')
+        return
+      }
+      const authenticatedUser = mode === 'register'
+        ? await register(String(form.get('name')), email, String(form.get('password')))
+        : await login(email, String(form.get('password')))
       onAuthenticated(authenticatedUser)
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'No se pudo iniciar sesión')
+      setError(requestError instanceof Error ? requestError.message : 'No se pudo completar la operación')
     } finally {
       setLoading(false)
     }
   }
 
-  return <main className="auth-page"><div className="auth-card"><div className="brand auth-brand"><span className="brand-mark">+</span><span>números</span></div><h1>{registerMode ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h1><p className="auth-subtitle">{registerMode ? 'Tu ID se generará automáticamente al registrarte.' : 'Inicia sesión para ver tus movimientos.'}</p>{error && <div className="alert">{error}</div>}<form className="modal-form" onSubmit={(event) => void handleSubmit(event)}>{registerMode && <label>Nombre<input name="name" maxLength={80} required autoFocus /></label>}<label>Correo electrónico<input name="email" type="email" required autoFocus={!registerMode} /></label><label>Contraseña<input name="password" type="password" minLength={8} required /></label><button className="primary-button full" disabled={loading} type="submit">{loading ? 'Cargando...' : registerMode ? 'Registrarme' : 'Iniciar sesión'}</button></form><button className="auth-switch" onClick={() => { setRegisterMode(!registerMode); setError('') }}>{registerMode ? 'Ya tengo una cuenta' : 'Crear una cuenta nueva'}</button></div></main>
+  const title = mode === 'register' ? 'Crea tu cuenta' : mode === 'forgot' ? '¿Olvidaste tu contraseña?' : 'Bienvenido de nuevo'
+  const subtitle = mode === 'register'
+    ? 'Tu ID se generará automáticamente al registrarte.'
+    : mode === 'forgot'
+      ? 'Escribe tu correo y te enviaremos un enlace para elegir una nueva.'
+      : 'Inicia sesión para ver tus movimientos.'
+  const submitLabel = mode === 'register' ? 'Registrarme' : mode === 'forgot' ? 'Enviar enlace' : 'Iniciar sesión'
+
+  return <main className="auth-page"><div className="auth-card">
+    <AuthBrand />
+    <h1>{title}</h1>
+    <p className="auth-subtitle">{subtitle}</p>
+    {error && <div className="alert">{error}</div>}
+    {notice && <div className="auth-notice" role="status">{notice}</div>}
+    <form className="modal-form" onSubmit={(event) => void handleSubmit(event)} key={mode}>
+      {mode === 'register' && <label>Nombre<input name="name" maxLength={80} required autoFocus /></label>}
+      <label>Correo electrónico<input name="email" type="email" autoComplete="email" required autoFocus={mode !== 'register'} /></label>
+      {mode !== 'forgot' && <label>Contraseña<input name="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={8} required /></label>}
+      {mode === 'login' && <button type="button" className="auth-link" onClick={() => switchMode('forgot')}>¿Olvidaste tu contraseña?</button>}
+      <button className="primary-button full" disabled={loading} type="submit">{loading ? 'Cargando...' : submitLabel}</button>
+    </form>
+    {mode === 'forgot'
+      ? <button className="auth-switch" onClick={() => switchMode('login')}>Volver a iniciar sesión</button>
+      : <button className="auth-switch" onClick={() => switchMode(mode === 'register' ? 'login' : 'register')}>{mode === 'register' ? 'Ya tengo una cuenta' : 'Crear una cuenta nueva'}</button>}
+  </div></main>
+}
+
+function ResetPasswordScreen({ token, onDone }: { token: string; onDone: (notice: string) => void }) {
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const password = String(form.get('password'))
+    if (password !== String(form.get('confirm'))) {
+      setError('Las contraseñas no coinciden.')
+      return
+    }
+    setLoading(true)
+    setError('')
+    try {
+      await resetPassword(token, password)
+      onDone('Tu contraseña se ha actualizado. Ya puedes iniciar sesión con la nueva.')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'No se pudo cambiar la contraseña')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <main className="auth-page"><div className="auth-card">
+    <AuthBrand />
+    <h1>Elige una nueva contraseña</h1>
+    <p className="auth-subtitle">Debe tener al menos 8 caracteres.</p>
+    {error && <div className="alert">{error}</div>}
+    <form className="modal-form" onSubmit={(event) => void handleSubmit(event)}>
+      <label>Nueva contraseña<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={72} required autoFocus /></label>
+      <label>Repite la contraseña<input name="confirm" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /></label>
+      <button className="primary-button full" disabled={loading} type="submit">{loading ? 'Guardando...' : 'Guardar contraseña'}</button>
+    </form>
+    <button className="auth-switch" onClick={() => onDone('')}>Volver a iniciar sesión</button>
+  </div></main>
 }
 
 function SourceFilter({ value, onChange }: { value: 'ALL' | TransactionSource; onChange: (value: 'ALL' | TransactionSource) => void }) {

@@ -7,6 +7,19 @@ create table if not exists users (
     password_hash varchar(255) not null
 );
 
+create table if not exists password_reset_tokens (
+    id uuid primary key,
+    user_id uuid not null,
+    token_hash varchar(64) not null unique,
+    expires_at timestamptz not null,
+    used_at timestamptz,
+    created_at timestamptz not null,
+    constraint password_reset_tokens_user_fk foreign key (user_id) references users (id) on delete cascade
+);
+
+create index if not exists password_reset_tokens_user_created_idx
+    on password_reset_tokens (user_id, created_at desc);
+
 create table if not exists bank_authorization_requests (
     state varchar(64) primary key,
     user_id uuid not null,

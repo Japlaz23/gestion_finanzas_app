@@ -9,6 +9,7 @@ import com.gestionfinanzas.backend.transaction.TransactionNotFoundException;
 import com.gestionfinanzas.backend.transaction.UserNotFoundException;
 import com.gestionfinanzas.backend.user.EmailAlreadyRegisteredException;
 import com.gestionfinanzas.backend.user.InvalidCredentialsException;
+import com.gestionfinanzas.backend.user.InvalidPasswordResetTokenException;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +30,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<Map<String, String>> handleInvalidCredentials(InvalidCredentialsException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidResetToken(InvalidPasswordResetTokenException exception) {
+        return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
