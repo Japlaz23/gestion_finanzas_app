@@ -135,8 +135,11 @@ orígenes exactos de los frontends autorizados.
 La app permite consultar entidades disponibles, iniciar el consentimiento en el
 banco, mostrar cuentas/saldos y consultar movimientos recientes. El usuario
 autoriza el acceso directamente con su entidad; la aplicación no recibe sus
-credenciales bancarias. No se inician pagos ni se importan los movimientos a la
-tabla del libro manual.
+credenciales bancarias. No se inician pagos. Con "Sincronizar"
+(`POST /api/v1/banking/connections/<id>/sync`) se importan los movimientos
+contabilizados de los últimos 90 días a la tabla `transactions` con origen
+`BANK` (sin duplicar) y se guarda el saldo de las cuentas, para que las
+estadísticas combinen efectivo y banco (`GET /api/v1/summary?source=CASH|BANK`).
 
 1. Crea una aplicación en el [panel de Enable Banking](https://enablebanking.com/cp/applications)
    y registra el certificado público. Enable Banking proporciona el `app_id`.
