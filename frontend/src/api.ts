@@ -19,7 +19,9 @@ import type {
 const API_URL = (
   import.meta.env.VITE_API_URL
   ?? (import.meta.env.PROD
-    ? 'https://gestion-finanzas-backend.onrender.com/api/v1'
+    // Same-origin path proxied by Vercel (see vercel.json) so the session and
+    // CSRF cookies are first-party and the browser always sends them.
+    ? '/api/v1'
     : 'http://localhost:8080/api/v1')
 ).replace(/\/+$/, '')
 

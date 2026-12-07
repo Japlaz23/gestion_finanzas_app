@@ -25,9 +25,13 @@ VITE_API_URL=http://localhost:8080/api/v1
 Para publicar el frontend en Vercel:
 
 1. Crea un proyecto en Vercel seleccionando la carpeta `frontend/` como raíz.
-2. Configura la variable de entorno `VITE_API_URL` para los entornos
-   **Production** y **Preview** con la URL pública del backend, por ejemplo:
-   `https://api.ejemplo.com/api/v1`.
+2. No configures `VITE_API_URL` en Vercel (o ponla a `/api/v1`). En
+   producción el frontend llama a `/api/v1` en su propio dominio y
+   `frontend/vercel.json` reenvía esas peticiones al backend de Render. Así las
+   cookies de sesión y CSRF son de primera parte y el navegador siempre las
+   envía; si el frontend llamara directamente a `onrender.com`, el navegador
+   no enviaría las cookies (SameSite / bloqueo de cookies de terceros) y el
+   inicio de sesión fallaría con 401.
 3. Vercel ejecutará `npm run build` y publicará la carpeta `dist/`.
 
 La URL de Vercel no puede conectarse a `localhost` del ordenador del
@@ -115,14 +119,15 @@ BANK_DATA_ENCRYPTION_KEY=<base64-random-32-byte-key>
 
 Render proporciona automáticamente la variable `PORT`; el backend ya está
 preparado para escucharla y mantiene `8080` como puerto local por defecto.
-Después del despliegue, usa la URL pública de Render terminada en
-`/api/v1` como `VITE_API_URL` en Vercel.
+Si cambias la URL de Render, actualiza el destino del `rewrite` en
+`frontend/vercel.json`.
 
 Genera `JWT_SECRET` como una clave aleatoria de al menos 32 bytes codificada
 en Base64 y configúrala solo como variable secreta del servicio backend; no la
 incluyas en el repositorio ni en variables `VITE_*`. `COOKIE_SECURE=true` y
-`COOKIE_SAME_SITE=None` son necesarios para que la cookie de sesión funcione
-entre los dominios de Vercel y Render. Limita `APP_CORS_ALLOWED_ORIGINS` a los
+`COOKIE_SAME_SITE=None` solo son necesarios si algún frontend llama al backend
+directamente desde otro dominio; con el proxy de Vercel basta `Lax`, aunque se
+recomienda `COOKIE_SECURE=true` en producción. Limita `APP_CORS_ALLOWED_ORIGINS` a los
 orígenes exactos de los frontends autorizados.
 
 ### Enable Banking (solo lectura)
