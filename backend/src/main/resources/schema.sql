@@ -20,6 +20,16 @@ create table if not exists password_reset_tokens (
 create index if not exists password_reset_tokens_user_created_idx
     on password_reset_tokens (user_id, created_at desc);
 
+create table if not exists notification_settings (
+    user_id uuid primary key,
+    daily_summary boolean not null default false,
+    payment_alerts boolean not null default false,
+    alert_days_before integer not null default 3 check (alert_days_before between 1 and 14),
+    unsubscribe_token varchar(64) not null unique,
+    updated_at timestamptz not null,
+    constraint notification_settings_user_fk foreign key (user_id) references users (id) on delete cascade
+);
+
 create table if not exists bank_authorization_requests (
     state varchar(64) primary key,
     user_id uuid not null,

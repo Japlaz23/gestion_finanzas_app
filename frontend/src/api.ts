@@ -6,6 +6,8 @@ import type {
   CreateScheduledPayment,
   Goal,
   GoalContribution,
+  NotificationSettings,
+  UnsubscribeType,
   AddGoalContributionResult,
   BankAspsp,
   BankConnection,
@@ -123,6 +125,26 @@ export function resetPassword(token: string, password: string): Promise<void> {
   return request('/auth/password/reset', {
     method: 'POST',
     body: JSON.stringify({ token, password }),
+  })
+}
+
+export function getNotificationSettings(): Promise<NotificationSettings> {
+  return request('/notifications/settings')
+}
+
+export function updateNotificationSettings(
+  settings: Pick<NotificationSettings, 'dailySummary' | 'paymentAlerts' | 'alertDaysBefore'>,
+): Promise<NotificationSettings> {
+  return request('/notifications/settings', {
+    method: 'PUT',
+    body: JSON.stringify(settings),
+  })
+}
+
+export function unsubscribe(token: string, type: UnsubscribeType): Promise<void> {
+  return request('/notifications/unsubscribe', {
+    method: 'POST',
+    body: JSON.stringify({ token, type }),
   })
 }
 

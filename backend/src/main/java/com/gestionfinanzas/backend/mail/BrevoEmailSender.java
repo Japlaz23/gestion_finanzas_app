@@ -40,6 +40,7 @@ public class BrevoEmailSender implements EmailSender {
         this.fromName = fromName.trim();
     }
 
+    @Override
     public boolean isConfigured() {
         return !apiKey.isEmpty() && !fromEmail.isEmpty();
     }

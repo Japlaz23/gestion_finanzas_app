@@ -90,6 +90,18 @@ export interface CreateScheduledPayment {
   frequency: PaymentFrequency
 }
 
+export interface NotificationSettings {
+  dailySummary: boolean
+  paymentAlerts: boolean
+  alertDaysBefore: number
+  /** Correo al que se envían los avisos. */
+  email: string
+  /** false si el servidor no tiene proveedor de correo configurado. */
+  emailConfigured: boolean
+}
+
+export type UnsubscribeType = 'SUMMARY' | 'ALERTS' | 'ALL'
+
 export interface Goal {
   id: string
   name: string

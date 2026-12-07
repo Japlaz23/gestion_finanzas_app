@@ -15,6 +15,7 @@ import {
   getCurrentUser,
   getGoals,
   getGoalContributions,
+  getNotificationSettings,
   getScheduledPayments,
   getSummary,
   getTransactions,
@@ -22,10 +23,12 @@ import {
   logout as logoutRequest,
   register,
   resetPassword,
+  unsubscribe,
   updateGoal,
+  updateNotificationSettings,
   ApiError,
 } from './api'
-import type { AddGoalContributionResult, AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, GoalContribution, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionSource, TransactionType, UpdateGoal } from './types'
+import type { AddGoalContributionResult, AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, GoalContribution, NotificationSettings, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionSource, TransactionType, UnsubscribeType, UpdateGoal } from './types'
 
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' })
@@ -69,6 +72,14 @@ function dueLabel(payment: ScheduledPayment) {
   return { text: `En ${days} días`, tone: days <= 7 ? 'soon' : 'later' }
 }
 
+/** Lee y quita de la URL "#unsubscribe=<token>&type=SUMMARY|ALERTS|ALL" de los correos. */
+function takeUnsubscribeLink(): { token: string; type: UnsubscribeType } | null {
+  const match = window.location.hash.match(/^#unsubscribe=([A-Za-z0-9_-]+)(?:&type=(SUMMARY|ALERTS|ALL))?$/)
+  if (!match) return null
+  window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`)
+  return { token: match[1], type: (match[2] as UnsubscribeType | undefined) ?? 'ALL' }
+}
+
 function dateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -80,6 +91,7 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [authLoadError, setAuthLoadError] = useState('')
   const [resetToken, setResetToken] = useState<string | null>(takeResetToken)
+  const [unsubscribeLink, setUnsubscribeLink] = useState(takeUnsubscribeLink)
   const [authNotice, setAuthNotice] = useState('')
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -97,7 +109,7 @@ function App() {
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [goalActivity, setGoalActivity] = useState<{ goal: Goal; tab: 'contribute' | 'history' } | null>(null)
   const [showAllTransactions, setShowAllTransactions] = useState(false)
-  const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos' | 'bancos'>(
+  const [activeSection, setActiveSection] = useState<'resumen' | 'movimientos' | 'categorias' | 'pagos' | 'objetivos' | 'bancos' | 'ajustes'>(
     () => new URLSearchParams(window.location.search).has('banking') ? 'bancos' : 'resumen',
   )
   const [transactionFilter, setTransactionFilter] = useState<'ALL' | TransactionType>('ALL')
@@ -328,6 +340,10 @@ function App() {
     return matchesType && matchesSource && matchesSearch
   })
 
+  if (unsubscribeLink) {
+    return <UnsubscribeScreen link={unsubscribeLink} onDone={() => setUnsubscribeLink(null)} />
+  }
+
   if (resetToken) {
     return <ResetPasswordScreen token={resetToken} onDone={(notice) => { setResetToken(null); setAuthNotice(notice) }} />
   }
@@ -351,6 +367,7 @@ function App() {
           <button className={`nav-item ${activeSection === 'pagos' ? 'active' : ''}`} onClick={() => setActiveSection('pagos')}><span>◷</span> Pagos programados</button>
           <button className={`nav-item ${activeSection === 'objetivos' ? 'active' : ''}`} onClick={() => setActiveSection('objetivos')}><span>◎</span> Objetivos</button>
           <button className={`nav-item ${activeSection === 'bancos' ? 'active' : ''}`} onClick={() => setActiveSection('bancos')}><span>€</span> Cuentas bancarias</button>
+          <button className={`nav-item ${activeSection === 'ajustes' ? 'active' : ''}`} onClick={() => setActiveSection('ajustes')}><span>⚙</span> Ajustes</button>
         </nav>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon">✦</span><strong>Pequeños pasos</strong><p>Registrar tus gastos es el primer paso para tener el control.</p></div>
@@ -360,7 +377,7 @@ function App() {
 
       <main className="content">
         <header className="topbar">
-          <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : activeSection === 'pagos' ? 'Pagos programados' : activeSection === 'objetivos' ? 'Objetivos' : activeSection === 'bancos' ? 'Cuentas bancarias' : 'Resumen'}</h1></div>
+          <div><p className="eyebrow">TU ESPACIO FINANCIERO</p><h1>{activeSection === 'movimientos' ? 'Movimientos' : activeSection === 'categorias' ? 'Categorías' : activeSection === 'pagos' ? 'Pagos programados' : activeSection === 'objetivos' ? 'Objetivos' : activeSection === 'bancos' ? 'Cuentas bancarias' : activeSection === 'ajustes' ? 'Ajustes' : 'Resumen'}</h1></div>
           <div className="header-actions">
             <div className="user-field"><span>Sesión iniciada</span><strong>{user.name}</strong></div>
             <button className="theme-toggle" onClick={() => setDarkMode((current) => !current)} aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>{darkMode ? '☀ Claro' : '☾ Oscuro'}</button>
@@ -445,6 +462,8 @@ function App() {
         </section>}
 
         {activeSection === 'bancos' && <BankingSection onSynced={() => void loadData()} />}
+
+        {activeSection === 'ajustes' && <SettingsSection />}
 
       </main>
 
@@ -567,6 +586,86 @@ function ResetPasswordScreen({ token, onDone }: { token: string; onDone: (notice
       <button className="primary-button full" disabled={loading} type="submit">{loading ? 'Guardando...' : 'Guardar contraseña'}</button>
     </form>
     <button className="auth-switch" onClick={() => onDone('')}>Volver a iniciar sesión</button>
+  </div></main>
+}
+
+function SettingsSection() {
+  const [settings, setSettings] = useState<NotificationSettings | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getNotificationSettings()
+      .then((loaded) => { if (active) setSettings(loaded) })
+      .catch((requestError: unknown) => { if (active) setLoadError(errorMessage(requestError, 'No se pudieron cargar los ajustes.')) })
+    return () => { active = false }
+  }, [])
+
+  async function save(next: NotificationSettings) {
+    const previous = settings
+    setSettings(next)
+    setSaving(true)
+    try {
+      setSettings(await updateNotificationSettings(next))
+      sileo.success({ title: 'Ajustes guardados' })
+    } catch (requestError) {
+      setSettings(previous)
+      sileo.error({ title: 'No se pudieron guardar los ajustes', description: errorMessage(requestError, 'Inténtalo de nuevo.') })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loadError) return <section className="panel settings-page"><EmptyState text={loadError} /></section>
+  if (!settings) return <section className="panel settings-page"><p className="calendar-empty">Cargando ajustes...</p></section>
+
+  return <section className="panel settings-page">
+    <div className="section-intro"><div><h2>Avisos por correo</h2><p>Se envían cada mañana a las 8:00 a <strong>{settings.email}</strong>.</p></div></div>
+    {!settings.emailConfigured && <div className="alert settings-alert">El servidor todavía no tiene configurado el envío de correo: puedes guardar tus preferencias, pero no recibirás nada hasta que se configure.</div>}
+    <label className="setting-row">
+      <span><strong>Resumen diario</strong><small>Gastos e ingresos de ayer, acumulado del mes, saldos y pagos próximos.</small></span>
+      <input type="checkbox" role="switch" checked={settings.dailySummary} disabled={saving} onChange={(event) => void save({ ...settings, dailySummary: event.target.checked })} />
+    </label>
+    <label className="setting-row">
+      <span><strong>Alertas de pagos programados</strong><small>Unos días antes, el mismo día y, si es un pago único, cuando queda vencido. Si tienes el resumen activado, van dentro del resumen.</small></span>
+      <input type="checkbox" role="switch" checked={settings.paymentAlerts} disabled={saving} onChange={(event) => void save({ ...settings, paymentAlerts: event.target.checked })} />
+    </label>
+    <label className="setting-row">
+      <span><strong>Antelación de las alertas</strong><small>Cuántos días antes del pago quieres el primer aviso.</small></span>
+      <select value={settings.alertDaysBefore} disabled={saving || !settings.paymentAlerts} onChange={(event) => void save({ ...settings, alertDaysBefore: Number(event.target.value) })}>
+        {[1, 2, 3, 5, 7, 14].map((days) => <option key={days} value={days}>{days === 1 ? '1 día' : `${days} días`}</option>)}
+      </select>
+    </label>
+  </section>
+}
+
+function UnsubscribeScreen({ link, onDone }: { link: { token: string; type: UnsubscribeType }; onDone: () => void }) {
+  const [state, setState] = useState<'confirm' | 'saving' | 'done'>('confirm')
+  const [error, setError] = useState('')
+  const what = link.type === 'SUMMARY' ? 'el resumen diario' : link.type === 'ALERTS' ? 'las alertas de pagos' : 'todos los correos de avisos'
+
+  async function confirm() {
+    setState('saving')
+    setError('')
+    try {
+      await unsubscribe(link.token, link.type)
+      setState('done')
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'No se pudo completar la baja.'))
+      setState('confirm')
+    }
+  }
+
+  return <main className="auth-page"><div className="auth-card">
+    <AuthBrand />
+    <h1>{state === 'done' ? 'Baja completada' : 'Dejar de recibir correos'}</h1>
+    <p className="auth-subtitle">{state === 'done'
+      ? `Ya no recibirás ${what}. Puedes volver a activarlo en Ajustes.`
+      : `¿Quieres dejar de recibir ${what}?`}</p>
+    {error && <div className="alert">{error}</div>}
+    {state !== 'done' && <button className="primary-button full" disabled={state === 'saving'} onClick={() => void confirm()}>{state === 'saving' ? 'Guardando...' : 'Sí, darme de baja'}</button>}
+    <button className="auth-switch" onClick={onDone}>Ir a la aplicación</button>
   </div></main>
 }
 

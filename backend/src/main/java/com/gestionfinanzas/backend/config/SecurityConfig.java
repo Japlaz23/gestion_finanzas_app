@@ -26,7 +26,8 @@ public class SecurityConfig {
             if (requestUri.equals("/api/v1/auth/csrf")
                     || requestUri.equals("/api/v1/auth/login")
                     || requestUri.equals("/api/v1/auth/register")
-                    || requestUri.startsWith("/api/v1/auth/password/")) {
+                    || requestUri.startsWith("/api/v1/auth/password/")
+                    || requestUri.equals("/api/v1/notifications/unsubscribe")) {
                 return null;
             }
 
@@ -63,6 +64,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/auth/register",
                                 "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset",
+                                "/api/v1/notifications/unsubscribe",
                                 "/api/v1/auth/mobile/**", "/api/v1/banking/enablebanking/callback", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer

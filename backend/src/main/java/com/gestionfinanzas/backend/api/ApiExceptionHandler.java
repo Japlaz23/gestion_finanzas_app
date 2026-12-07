@@ -5,6 +5,7 @@ import com.gestionfinanzas.backend.banking.BankConnectionNotFoundException;
 import com.gestionfinanzas.backend.banking.BankingConfigurationException;
 import com.gestionfinanzas.backend.banking.BankingProviderException;
 import com.gestionfinanzas.backend.category.DuplicateCategoryException;
+import com.gestionfinanzas.backend.notification.InvalidUnsubscribeTokenException;
 import com.gestionfinanzas.backend.transaction.TransactionNotFoundException;
 import com.gestionfinanzas.backend.transaction.UserNotFoundException;
 import com.gestionfinanzas.backend.user.EmailAlreadyRegisteredException;
@@ -32,8 +33,8 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", exception.getMessage()));
     }
 
-    @ExceptionHandler(InvalidPasswordResetTokenException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidResetToken(InvalidPasswordResetTokenException exception) {
+    @ExceptionHandler({InvalidPasswordResetTokenException.class, InvalidUnsubscribeTokenException.class})
+    public ResponseEntity<Map<String, String>> handleInvalidLinkToken(RuntimeException exception) {
         return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
     }
 
