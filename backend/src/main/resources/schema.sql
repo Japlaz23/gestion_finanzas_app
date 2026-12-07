@@ -71,6 +71,27 @@ create index if not exists transactions_user_occurred_at_idx
 create index if not exists transactions_user_category_idx
     on transactions (user_id, category);
 
+-- Fase 1: origen del movimiento (efectivo o banco) e importación bancaria.
+alter table bank_connections
+    add column if not exists last_synced_at timestamptz;
+alter table bank_connections
+    add column if not exists last_balance numeric(19, 2);
+alter table transactions
+    add column if not exists source varchar(10) not null default 'CASH';
+alter table transactions
+    add column if not exists bank_connection_id uuid
+        references bank_connections (id) on delete set null;
+alter table transactions
+    add column if not exists bank_account_uid varchar(255);
+alter table transactions
+    add column if not exists external_id varchar(255);
+
+create unique index if not exists transactions_bank_external_unique
+    on transactions (user_id, bank_account_uid, external_id)
+    where external_id is not null;
+create index if not exists transactions_user_source_occurred_at_idx
+    on transactions (user_id, source, occurred_at desc);
+
 create table if not exists scheduled_payments (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null,

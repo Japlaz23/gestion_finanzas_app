@@ -23,10 +23,11 @@ import {
   updateGoal,
   ApiError,
 } from './api'
-import type { AddGoalContributionResult, AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, GoalContribution, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionType, UpdateGoal } from './types'
+import type { AddGoalContributionResult, AuthUser, Category, CreateGoal, CreateScheduledPayment, CreateTransaction, Goal, GoalContribution, PaymentFrequency, ScheduledPayment, Summary, Transaction, TransactionSource, TransactionType, UpdateGoal } from './types'
 
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' })
+const sourceLabels: Record<TransactionSource, string> = { CASH: 'Efectivo', BANK: 'Banco' }
 
 function errorMessage(requestError: unknown, fallback: string) {
   return requestError instanceof Error ? requestError.message : fallback
@@ -69,6 +70,8 @@ function App() {
     () => new URLSearchParams(window.location.search).has('banking') ? 'bancos' : 'resumen',
   )
   const [transactionFilter, setTransactionFilter] = useState<'ALL' | TransactionType>('ALL')
+  const [transactionSourceFilter, setTransactionSourceFilter] = useState<'ALL' | TransactionSource>('ALL')
+  const [summarySource, setSummarySource] = useState<'ALL' | TransactionSource>('ALL')
   const [transactionSearch, setTransactionSearch] = useState('')
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('finance-theme') === 'dark')
 
@@ -99,7 +102,7 @@ function App() {
       const [loadedTransactions, loadedCategories, loadedSummary, loadedPayments, loadedGoals] = await Promise.all([
         getTransactions(),
         getCategories(),
-        getSummary(period.from, period.to),
+        getSummary(period.from, period.to, summarySource === 'ALL' ? undefined : summarySource),
         getScheduledPayments(),
         getGoals(),
       ])
@@ -113,7 +116,7 @@ function App() {
     } finally {
       setLoading(false)
     }
-  }, [period, user])
+  }, [period, summarySource, user])
 
   useEffect(() => {
     if (user) void loadData()
@@ -286,11 +289,12 @@ function App() {
   const maxExpense = Math.max(...expenseCategories.map((item) => item.total), 1)
   const filteredTransactions = transactions.filter((transaction) => {
     const matchesType = transactionFilter === 'ALL' || transaction.type === transactionFilter
+    const matchesSource = transactionSourceFilter === 'ALL' || transaction.source === transactionSourceFilter
     const search = transactionSearch.trim().toLowerCase()
     const matchesSearch = !search
       || transaction.category.toLowerCase().includes(search)
       || transaction.description?.toLowerCase().includes(search)
-    return matchesType && matchesSearch
+    return matchesType && matchesSource && matchesSearch
   })
 
   if (authLoading) {
@@ -333,7 +337,7 @@ function App() {
 
         {activeSection === 'resumen' && <section className="period-row" id="resumen">
           <div><h2>Este mes</h2><p>Tu actividad financiera de un vistazo</p></div>
-          <div className="period-controls"><button className="period-button" onClick={() => setPeriod(rangeDates())}>↻ Actualizar</button><span className="period-label">{new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date())}</span></div>
+          <div className="period-controls"><SourceFilter value={summarySource} onChange={setSummarySource} /><button className="period-button" onClick={() => setPeriod(rangeDates())}>↻ Actualizar</button><span className="period-label">{new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date())}</span></div>
         </section>}
 
         {activeSection === 'resumen' && <section className="stats-grid">
@@ -341,6 +345,8 @@ function App() {
           <StatCard label="Gastos" value={summary?.totalExpenses ?? 0} tone="expense" icon="↘" loading={loading} />
           <StatCard label="Balance disponible" value={summary?.balance ?? 0} tone="balance" icon="◒" loading={loading} />
         </section>}
+
+        {activeSection === 'resumen' && summary && <MoneyPanel summary={summary} onConnectBank={() => setActiveSection('bancos')} />}
 
         {activeSection === 'resumen' && <section className="dashboard-grid">
           <div className="panel spending-panel">
@@ -354,12 +360,13 @@ function App() {
             <button className="quick-action" onClick={() => setShowCategoryForm(true)}><span className="action-icon yellow">⊞</span><span><strong>Nueva categoría</strong><small>Personaliza tus gastos</small></span><b>›</b></button>
             <button className="quick-action" onClick={() => setShowPaymentForm(true)}><span className="action-icon purple">◷</span><span><strong>Programar pago</strong><small>No olvides tus recibos</small></span><b>›</b></button>
             <button className="quick-action" onClick={() => setShowGoalForm(true)}><span className="action-icon green">◎</span><span><strong>Crear objetivo</strong><small>Planifica tus metas</small></span><b>›</b></button>
+            <button className="quick-action" onClick={() => setActiveSection('bancos')}><span className="action-icon yellow">€</span><span><strong>Añadir cuenta bancaria</strong><small>Vincula tu banco en solo lectura</small></span><b>›</b></button>
           </div>
         </section>}
 
         {activeSection === 'resumen' && <section className="panel transactions-panel" id="movimientos">
           <div className="panel-heading"><div><h2>Movimientos</h2><p>Consulta y gestiona todas tus operaciones</p></div><button className="text-button" onClick={() => openTransactionForm()}>Añadir <span>＋</span></button></div>
-          {transactions.length === 0 && !loading ? <EmptyState text="Todavía no tienes movimientos registrados." /> : <div className="transaction-list">{transactions.slice(0, showAllTransactions ? undefined : 6).map((transaction) => <div className="transaction-row" key={transaction.id}><span className={`transaction-icon ${transaction.type.toLowerCase()}`}>{transaction.type === 'INCOME' ? '↗' : '↘'}</span><div className="transaction-name"><strong>{transaction.description || transaction.category}</strong><small>{transaction.category} · {dateFormatter.format(new Date(transaction.occurredAt))}</small></div><strong className={`amount ${transaction.type.toLowerCase()}`}>{transaction.type === 'INCOME' ? '+' : '-'}{money.format(transaction.amount)}</strong><button className="delete-button" title="Eliminar" onClick={() => void handleDelete(transaction)}>×</button></div>)}</div>}
+          {transactions.length === 0 && !loading ? <EmptyState text="Todavía no tienes movimientos registrados." /> : <div className="transaction-list">{transactions.slice(0, showAllTransactions ? undefined : 6).map((transaction) => <TransactionRow key={transaction.id} transaction={transaction} onDelete={handleDelete} />)}</div>}
           {transactions.length > 6 && <button className="text-button list-toggle" onClick={() => setShowAllTransactions((current) => !current)}>{showAllTransactions ? 'Mostrar menos' : `Ver todos (${transactions.length})`} <span>{showAllTransactions ? '↑' : '→'}</span></button>}
         </section>}
 
@@ -378,8 +385,9 @@ function App() {
               <button className={transactionFilter === 'INCOME' ? 'selected income-filter' : ''} onClick={() => setTransactionFilter('INCOME')}>Ingresos</button>
               <button className={transactionFilter === 'EXPENSE' ? 'selected expense-filter' : ''} onClick={() => setTransactionFilter('EXPENSE')}>Gastos</button>
             </div>
+            <SourceFilter value={transactionSourceFilter} onChange={setTransactionSourceFilter} />
           </div>
-          {filteredTransactions.length === 0 && !loading ? <EmptyState text={transactions.length === 0 ? 'Todavía no tienes movimientos registrados.' : 'No hay movimientos que coincidan con el filtro.'} /> : <div className="transaction-list">{filteredTransactions.map((transaction) => <div className="transaction-row" key={transaction.id}><span className={`transaction-icon ${transaction.type.toLowerCase()}`}>{transaction.type === 'INCOME' ? '↗' : '↘'}</span><div className="transaction-name"><strong>{transaction.description || transaction.category}</strong><small>{transaction.category} · {dateFormatter.format(new Date(transaction.occurredAt))}</small></div><strong className={`amount ${transaction.type.toLowerCase()}`}>{transaction.type === 'INCOME' ? '+' : '-'}{money.format(transaction.amount)}</strong><button className="delete-button" title="Eliminar" onClick={() => void handleDelete(transaction)}>×</button></div>)}</div>}
+          {filteredTransactions.length === 0 && !loading ? <EmptyState text={transactions.length === 0 ? 'Todavía no tienes movimientos registrados.' : 'No hay movimientos que coincidan con el filtro.'} /> : <div className="transaction-list">{filteredTransactions.map((transaction) => <TransactionRow key={transaction.id} transaction={transaction} onDelete={handleDelete} />)}</div>}
         </section>}
 
         {activeSection === 'categorias' && <section className="panel categories-page">
@@ -399,7 +407,7 @@ function App() {
           {goals.length === 0 ? <EmptyState text="Aún no tienes objetivos creados." /> : <div className="goal-list">{goals.map((goal) => <div className="goal-card" key={goal.id}><div className="panel-heading"><div><h2>{goal.name}</h2><p>{goal.deadline ? `Fecha límite: ${new Intl.DateTimeFormat('es-ES').format(new Date(`${goal.deadline}T12:00:00`))}` : 'Sin fecha límite'}</p></div><div className="goal-actions"><button className="contribute-button" onClick={() => setGoalActivity({ goal, tab: 'contribute' })}>+ Añadir dinero</button><button className="edit-button" onClick={() => setGoalActivity({ goal, tab: 'history' })}>Historial</button><button className="edit-button" onClick={() => setEditingGoal(goal)}>Editar</button><button className="delete-button" title="Eliminar" onClick={() => void handleDeleteGoal(goal)}>×</button></div></div><div className="goal-progress"><div style={{ width: `${Math.min(goal.savedAmount / goal.targetAmount * 100, 100)}%` }} /></div><div className="goal-values"><strong>{money.format(goal.savedAmount)}</strong><span>de {money.format(goal.targetAmount)}</span></div></div>)}</div>}
         </section>}
 
-        {activeSection === 'bancos' && <BankingSection />}
+        {activeSection === 'bancos' && <BankingSection onSynced={() => void loadData()} />}
 
       </main>
 
@@ -441,6 +449,60 @@ function AuthScreen({ initialError, onAuthenticated }: { initialError: string; o
   }
 
   return <main className="auth-page"><div className="auth-card"><div className="brand auth-brand"><span className="brand-mark">+</span><span>números</span></div><h1>{registerMode ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h1><p className="auth-subtitle">{registerMode ? 'Tu ID se generará automáticamente al registrarte.' : 'Inicia sesión para ver tus movimientos.'}</p>{error && <div className="alert">{error}</div>}<form className="modal-form" onSubmit={(event) => void handleSubmit(event)}>{registerMode && <label>Nombre<input name="name" maxLength={80} required autoFocus /></label>}<label>Correo electrónico<input name="email" type="email" required autoFocus={!registerMode} /></label><label>Contraseña<input name="password" type="password" minLength={8} required /></label><button className="primary-button full" disabled={loading} type="submit">{loading ? 'Cargando...' : registerMode ? 'Registrarme' : 'Iniciar sesión'}</button></form><button className="auth-switch" onClick={() => { setRegisterMode(!registerMode); setError('') }}>{registerMode ? 'Ya tengo una cuenta' : 'Crear una cuenta nueva'}</button></div></main>
+}
+
+function SourceFilter({ value, onChange }: { value: 'ALL' | TransactionSource; onChange: (value: 'ALL' | TransactionSource) => void }) {
+  return <div className="filter-buttons source-filter" role="group" aria-label="Origen del dinero">
+    <button className={value === 'ALL' ? 'selected' : ''} onClick={() => onChange('ALL')}>Todo</button>
+    <button className={value === 'CASH' ? 'selected' : ''} onClick={() => onChange('CASH')}>Efectivo</button>
+    <button className={value === 'BANK' ? 'selected' : ''} onClick={() => onChange('BANK')}>Banco</button>
+  </div>
+}
+
+function TransactionRow({ transaction, onDelete }: { transaction: Transaction; onDelete: (transaction: Transaction) => Promise<void> }) {
+  const tone = transaction.type.toLowerCase()
+  const fromBank = transaction.source === 'BANK'
+  return <div className="transaction-row">
+    <span className={`transaction-icon ${tone}`}>{transaction.type === 'INCOME' ? '↗' : '↘'}</span>
+    <div className="transaction-name"><strong>{transaction.description || transaction.category}</strong><small>{transaction.category} · {dateFormatter.format(new Date(transaction.occurredAt))} <span className={`source-tag ${fromBank ? 'bank' : 'cash'}`}>{sourceLabels[transaction.source]}</span></small></div>
+    <strong className={`amount ${tone}`}>{transaction.type === 'INCOME' ? '+' : '-'}{money.format(transaction.amount)}</strong>
+    {fromBank
+      ? <span className="delete-button locked" title="Importado del banco: se actualiza al sincronizar">⛓</span>
+      : <button className="delete-button" title="Eliminar" onClick={() => void onDelete(transaction)}>×</button>}
+  </div>
+}
+
+function MoneyPanel({ summary, onConnectBank }: { summary: Summary; onConnectBank: () => void }) {
+  const { balances, bySource } = summary
+  const updated = balances.bankUpdatedAt
+    ? `Actualizado ${new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(balances.bankUpdatedAt))}`
+    : null
+  const maxFlow = Math.max(...bySource.flatMap((item) => [item.income, item.expenses]), 1)
+
+  return <section className="panel money-panel">
+    <div className="panel-heading"><div><h2>Tu dinero</h2><p>Efectivo y banco por separado, y todo junto</p></div><span className="panel-icon">€</span></div>
+    <div className="money-balances">
+      <div className="money-balance"><span>Efectivo</span><strong>{money.format(balances.cash)}</strong><small>Según tus movimientos en efectivo</small></div>
+      <div className="money-balance">
+        <span>Banco</span>
+        {balances.bank === null
+          ? <><strong>—</strong><button className="text-button" onClick={onConnectBank}>Vincula y sincroniza tu banco <span>→</span></button></>
+          : <><strong>{money.format(balances.bank)}</strong><small>{updated}</small></>}
+      </div>
+      <div className="money-balance total"><span>Total</span><strong>{money.format(balances.total)}</strong><small>{balances.bank === null ? 'Solo efectivo' : 'Efectivo + banco'}</small></div>
+    </div>
+    <div className="money-split">
+      <p className="eyebrow">ESTE MES POR ORIGEN</p>
+      {bySource.map((item) => <div className="money-split-row" key={item.source}>
+        <strong>{sourceLabels[item.source]}</strong>
+        <div className="money-split-bars">
+          <div className="bar-track"><div className="bar-fill income" style={{ width: `${(item.income / maxFlow) * 100}%` }} /></div>
+          <div className="bar-track"><div className="bar-fill expense" style={{ width: `${(item.expenses / maxFlow) * 100}%` }} /></div>
+        </div>
+        <div className="money-split-values"><span className="amount income">+{money.format(item.income)}</span><span className="amount expense">-{money.format(item.expenses)}</span></div>
+      </div>)}
+    </div>
+  </section>
 }
 
 function StatCard({ label, value, tone, icon, loading }: { label: string; value: number; tone: string; icon: string; loading: boolean }) {

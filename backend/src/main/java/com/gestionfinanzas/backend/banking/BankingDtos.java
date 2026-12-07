@@ -27,7 +27,16 @@ public final class BankingDtos {
             String aspspName,
             String country,
             Instant accessValidUntil,
+            Instant lastSyncedAt,
             List<AccountResponse> accounts) {
+    }
+
+    public record SyncResponse(
+            int imported,
+            int alreadyImported,
+            int ignored,
+            int accounts,
+            Instant syncedAt) {
     }
 
     public record AccountResponse(

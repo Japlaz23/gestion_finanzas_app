@@ -1,6 +1,7 @@
 package com.gestionfinanzas.backend.summary;
 
 import com.gestionfinanzas.backend.config.CurrentUser;
+import com.gestionfinanzas.backend.transaction.TransactionSource;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,10 +24,11 @@ public class SummaryController {
     @GetMapping
     public SummaryDtos.Response summarize(@AuthenticationPrincipal Jwt jwt,
                                           @RequestParam Instant from,
-                                          @RequestParam Instant to) {
+                                          @RequestParam Instant to,
+                                          @RequestParam(required = false) TransactionSource source) {
         if (!from.isBefore(to)) {
             throw new IllegalArgumentException("from debe ser anterior a to");
         }
-        return service.summarize(CurrentUser.id(jwt), from, to);
+        return service.summarize(CurrentUser.id(jwt), from, to, source);
     }
 }
