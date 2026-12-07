@@ -9,10 +9,12 @@ import type {
   AddGoalContributionResult,
   BankAspsp,
   BankConnection,
+  BankSyncResult,
   BankTransaction,
   ScheduledPayment,
   Summary,
   Transaction,
+  TransactionSource,
   UpdateGoal,
 } from './types'
 
@@ -133,8 +135,9 @@ export function createCategory(name: string): Promise<Category> {
   })
 }
 
-export function getSummary(from: string, to: string): Promise<Summary> {
+export function getSummary(from: string, to: string, source?: TransactionSource): Promise<Summary> {
   const params = new URLSearchParams({ from, to })
+  if (source) params.set('source', source)
   return request(`/summary?${params.toString()}`)
 }
 
@@ -213,6 +216,10 @@ export function getBankTransactions(
 ): Promise<BankTransaction[]> {
   const params = new URLSearchParams({ accountUid, from, to })
   return request(`/banking/connections/${encodeURIComponent(connectionId)}/transactions?${params}`)
+}
+
+export function syncBankConnection(id: string): Promise<BankSyncResult> {
+  return request(`/banking/connections/${encodeURIComponent(id)}/sync`, { method: 'POST' })
 }
 
 export function disconnectBank(id: string): Promise<void> {

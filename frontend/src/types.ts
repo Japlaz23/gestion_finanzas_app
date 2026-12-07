@@ -1,5 +1,8 @@
 export type TransactionType = 'INCOME' | 'EXPENSE'
 
+/** Origen del dinero: efectivo registrado a mano o movimiento importado del banco. */
+export type TransactionSource = 'CASH' | 'BANK'
+
 export interface AuthUser {
   id: string
   name: string
@@ -13,6 +16,7 @@ export interface Transaction {
   category: string
   description: string | null
   occurredAt: string
+  source: TransactionSource
 }
 
 export interface Category {
@@ -27,13 +31,32 @@ export interface CategoryTotal {
   total: number
 }
 
+export interface SourceTotal {
+  source: TransactionSource
+  income: number
+  expenses: number
+  balance: number
+}
+
+export interface Balances {
+  /** Ingresos menos gastos en efectivo registrados desde siempre. */
+  cash: number
+  /** Saldo del banco en la última sincronización; null si nunca se ha sincronizado. */
+  bank: number | null
+  total: number
+  bankUpdatedAt: string | null
+}
+
 export interface Summary {
   from: string
   to: string
+  source: TransactionSource | null
   totalIncome: number
   totalExpenses: number
   balance: number
   byCategory: CategoryTotal[]
+  bySource: SourceTotal[]
+  balances: Balances
 }
 
 export interface CreateTransaction {
@@ -123,7 +146,16 @@ export interface BankConnection {
   aspspName: string
   country: string
   accessValidUntil: string
+  lastSyncedAt: string | null
   accounts: BankAccount[]
+}
+
+export interface BankSyncResult {
+  imported: number
+  alreadyImported: number
+  ignored: number
+  accounts: number
+  syncedAt: string
 }
 
 export interface BankTransaction {

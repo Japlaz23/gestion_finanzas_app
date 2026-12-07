@@ -131,3 +131,43 @@ h2 { font-family: 'Space Grotesk', sans-serif; font-size: 17px; letter-spacing: 
 [data-theme='dark'] .donut-hole { background: #232631; }
 [data-theme='dark'] .text-button { color: #c5a5ff; }
 [data-theme='dark'] .auth-page { background: #171922; }
+
+/* Fase 1: efectivo y banco */
+.period-controls { flex-wrap: wrap; justify-content: flex-end; }
+.transaction-toolbar .source-filter { margin-left: auto; }
+.source-tag { border-radius: 20px; display: inline-block; font-size: 9px; font-weight: 700; margin-left: 4px; padding: 2px 7px; vertical-align: 1px; }
+.source-tag.cash { background: #fff3cf; color: #8a6a12; }
+.source-tag.bank { background: #dce9ff; color: #36598f; }
+.delete-button.locked { align-items: center; cursor: help; display: inline-flex; font-size: 12px; justify-content: center; opacity: .55; }
+.money-panel { margin-top: 17px; }
+.money-balances { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; }
+.money-balance { background: #f5f6fa; border-radius: 10px; display: grid; gap: 6px; padding: 16px 18px; }
+.money-balance.total { background: #242630; color: #fff; }
+.money-balance span { color: #777c8b; font-size: 11px; }
+.money-balance.total span, .money-balance.total small { color: #c9ccd6; }
+.money-balance strong { font-family: 'Space Grotesk', sans-serif; font-size: 22px; letter-spacing: -.5px; }
+.money-balance small { color: #999eac; font-size: 10px; }
+.money-balance .text-button { justify-self: start; padding: 0; }
+.money-split { border-top: 1px solid #f0f1f5; display: grid; gap: 12px; margin-top: 20px; padding-top: 16px; }
+.money-split-row { align-items: center; display: grid; gap: 14px; grid-template-columns: 80px 1fr auto; }
+.money-split-row > strong { font-size: 12px; }
+.money-split-bars { display: grid; gap: 5px; }
+.money-split-bars .bar-fill.income { background: #9ad65a; }
+.money-split-bars .bar-fill.expense { background: #b896f0; }
+.money-split-values { display: grid; font-size: 11px; gap: 3px; justify-items: end; }
+.bank-connection-actions { display: flex; gap: 8px; }
+[data-theme='dark'] .money-balance { background: #2a2c36; }
+[data-theme='dark'] .money-balance.total { background: #dce9ff; color: #1d1f27; }
+[data-theme='dark'] .money-balance.total span, [data-theme='dark'] .money-balance.total small { color: #4b5263; }
+[data-theme='dark'] .money-balance span, [data-theme='dark'] .money-balance small { color: #aab0c0; }
+[data-theme='dark'] .money-split { border-top-color: #33363f; }
+[data-theme='dark'] .source-tag.cash { background: #4a3f1c; color: #ffd476; }
+[data-theme='dark'] .source-tag.bank { background: #283b55; color: #a9c8ff; }
+@media (max-width: 700px) {
+  .money-balances { grid-template-columns: 1fr; }
+  .money-split-row { grid-template-columns: 64px 1fr; }
+  .money-split-values { grid-column: 2; grid-auto-flow: column; justify-content: start; gap: 12px; }
+  .transaction-toolbar { flex-wrap: wrap; }
+  .transaction-toolbar .source-filter { margin-left: 0; }
+  .bank-connection-actions { flex-wrap: wrap; }
+}

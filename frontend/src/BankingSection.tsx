@@ -5,10 +5,12 @@ import {
   getBankConnections,
   getBankTransactions,
   startBankAuthorization,
+  syncBankConnection,
 } from './api'
 import type { BankAccount, BankAspsp, BankConnection, BankTransaction } from './types'
 
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' })
+const dateTimeFormatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
 const countries = [
   ['ES', 'España'],
   ['FI', 'Finlandia'],
@@ -40,7 +42,13 @@ function formatCurrency(value: string, currency: string) {
   }
 }
 
-export default function BankingSection() {
+function syncMessage(bank: string, result: { imported: number; alreadyImported: number }) {
+  if (result.imported === 0) return `${bank}: no hay movimientos nuevos.`
+  const plural = result.imported === 1 ? 'movimiento nuevo' : 'movimientos nuevos'
+  return `${bank}: ${result.imported} ${plural} importados a tus estadísticas.`
+}
+
+export default function BankingSection({ onSynced }: { onSynced?: () => void }) {
   const [country, setCountry] = useState('ES')
   const [aspsps, setAspsps] = useState<BankAspsp[]>([])
   const [connections, setConnections] = useState<BankConnection[]>([])
@@ -53,21 +61,40 @@ export default function BankingSection() {
   const [loadingConnections, setLoadingConnections] = useState(true)
   const [loadingTransactions, setLoadingTransactions] = useState(false)
   const [connectingBank, setConnectingBank] = useState('')
+  const [syncingId, setSyncingId] = useState('')
   const [error, setError] = useState('')
   const [bankError, setBankError] = useState('')
   const [connectionsError, setConnectionsError] = useState('')
   const [transactionsError, setTransactionsError] = useState('')
   const [notice, setNotice] = useState('')
 
-  async function loadConnections() {
+  async function loadConnections(): Promise<BankConnection[]> {
     setLoadingConnections(true)
     setConnectionsError('')
     try {
-      setConnections(await getBankConnections())
+      const loaded = await getBankConnections()
+      setConnections(loaded)
+      return loaded
     } catch (requestError) {
       setConnectionsError(errorText(requestError))
+      return []
     } finally {
       setLoadingConnections(false)
+    }
+  }
+
+  async function sync(connection: BankConnection, refresh = true) {
+    setSyncingId(connection.id)
+    setError('')
+    try {
+      const result = await syncBankConnection(connection.id)
+      setNotice(syncMessage(connection.aspspName, result))
+      onSynced?.()
+      if (refresh) await loadConnections()
+    } catch (requestError) {
+      setError(`No se pudo sincronizar ${connection.aspspName}: ${errorText(requestError)}`)
+    } finally {
+      setSyncingId('')
     }
   }
 
@@ -80,7 +107,13 @@ export default function BankingSection() {
     if (result) {
       window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash}`)
     }
-    void loadConnections()
+    void loadConnections().then(async (loaded) => {
+      // Tras vincular un banco, importa sus movimientos sin que el usuario tenga que pulsar nada.
+      if (result !== 'success') return
+      const pending = loaded.filter((connection) => connection.lastSyncedAt === null)
+      for (const connection of pending) await sync(connection, false)
+      if (pending.length > 0) await loadConnections()
+    })
   }, [])
 
   useEffect(() => {
@@ -155,13 +188,14 @@ export default function BankingSection() {
         <div className="section-intro">
           <div>
             <h2>Cuentas bancarias</h2>
-            <p>Conecta tu banco para consultar saldos y movimientos en modo de solo lectura.</p>
+            <p>Conecta tu banco en modo de solo lectura para ver saldos y sumar sus movimientos a tus estadísticas.</p>
           </div>
           <span className="banking-badge">Solo lectura</span>
         </div>
         <p className="banking-privacy">
-          La autorización se realiza en la página segura de tu banco. No guardamos los movimientos;
-          la sesión bancaria se cifra en el servidor.
+          La autorización se realiza en la página segura de tu banco. Al sincronizar guardamos los
+          movimientos confirmados de los últimos 90 días y el saldo de tus cuentas para calcular tus
+          estadísticas; nunca podemos mover dinero. La sesión bancaria se cifra en el servidor.
         </p>
       </div>
 
@@ -207,8 +241,11 @@ export default function BankingSection() {
             : <div className="bank-connections">{connections.map((connection) => (
               <article className="bank-connection" key={connection.id}>
                 <div className="bank-connection-heading">
-                  <div><strong>{connection.aspspName}</strong><small>{connection.country} · Acceso hasta {dateFormatter.format(new Date(connection.accessValidUntil))}</small></div>
-                  <button className="edit-button" onClick={() => void unlink(connection)}>Desconectar</button>
+                  <div><strong>{connection.aspspName}</strong><small>{connection.country} · Acceso hasta {dateFormatter.format(new Date(connection.accessValidUntil))} · {connection.lastSyncedAt ? `Sincronizado ${dateTimeFormatter.format(new Date(connection.lastSyncedAt))}` : 'Sin sincronizar'}</small></div>
+                  <div className="bank-connection-actions">
+                    <button className="primary-button" disabled={syncingId !== ''} onClick={() => void sync(connection)}>{syncingId === connection.id ? 'Sincronizando...' : 'Sincronizar'}</button>
+                    <button className="edit-button" disabled={syncingId === connection.id} onClick={() => void unlink(connection)}>Desconectar</button>
+                  </div>
                 </div>
                 {connection.accounts.map((account) => (
                   <div className="bank-account" key={account.uid}>
