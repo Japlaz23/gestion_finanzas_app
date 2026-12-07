@@ -1,0 +1,37 @@
+name: Avisos diarios por correo
+
+# Render gratuito duerme el backend, así que una tarea programada interna no se ejecutaría.
+# Este cron lo despierta y lanza el envío. Se programa a las 6:00 y 7:00 UTC para cubrir las
+# 8:00 de España en verano e invierno: el backend no envía antes de las 8:00 hora local y
+# nunca duplica un correo, así que la ejecución sobrante no hace nada.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Enviar aunque no sean las 8:00 en España"
+        type: boolean
+        default: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Lanzar el envío de avisos
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+          FORCE: ${{ inputs.force && 'true' || 'false' }}
+        run: |
+          if [ -z "$BACKEND_URL" ] || [ -z "$JOBS_SECRET" ]; then
+            echo "Faltan los secretos BACKEND_URL o JOBS_SECRET del repositorio" >&2
+            exit 1
+          fi
+          # Render puede tardar en despertar: reintentos y tiempo de espera amplios.
+          curl --fail-with-body --silent --show-error \
+            --retry 4 --retry-delay 30 --retry-all-errors --max-time 300 \
+            -X POST -H "X-Jobs-Secret: $JOBS_SECRET" \
+            "${BACKEND_URL%/}/api/v1/internal/jobs/daily-notifications?force=$FORCE"

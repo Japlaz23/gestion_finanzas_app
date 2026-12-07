@@ -249,6 +249,31 @@ gratuito de Render bloquea los puertos SMTP. Configura en Render
 sin Brevo, `MAIL_LOG_RESET_LINKS=true` escribe el enlace en el log; no lo
 actives en producción.
 
+### Avisos por correo
+
+En **Ajustes** cada usuario activa (están desactivados por defecto):
+
+- **Resumen diario** a las 8:00 (hora de España): gastos e ingresos de ayer,
+  acumulado del mes (el día 1, el cierre del mes anterior), saldos y pagos
+  vencidos o de los próximos 7 días. Antes de generarlo se sincroniza el banco.
+- **Alertas de pagos programados**: N días antes (configurable, 3 por defecto),
+  el mismo día y, en pagos únicos, el día después de vencer. Si el resumen está
+  activado, las alertas van dentro del resumen.
+
+Cada correo incluye un enlace de baja (`#unsubscribe=...`) que pide confirmar
+con un botón. El envío lo lanza el workflow
+`.github/workflows/daily-notifications.yml` (el plan gratuito de Render duerme
+el servicio) llamando a `POST /api/v1/internal/jobs/daily-notifications` con la
+cabecera `X-Jobs-Secret`. Configura:
+
+- En Render: `JOBS_SECRET` (genérala con `openssl rand -base64 32`).
+- En GitHub → Settings → Secrets and variables → Actions: `BACKEND_URL` (la URL
+  de Render, sin `/api/v1`) y `JOBS_SECRET` (el mismo valor).
+
+Para probarlo, ejecuta el workflow a mano desde la pestaña Actions marcando
+"Enviar aunque no sean las 8:00". Cada correo se registra en `notification_log`,
+así que repetir la ejecución el mismo día no duplica envíos.
+
 La cookie se elimina al cerrar sesión, pero los JWT Bearer ya emitidos no se
 revocan en el servidor: siguen siendo válidos hasta `JWT_EXPIRATION` (por
 defecto, una hora). No habilites integraciones bancarias reales hasta definir
