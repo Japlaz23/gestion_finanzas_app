@@ -76,6 +76,10 @@ export interface ScheduledPayment {
   category: string
   nextDueDate: string
   frequency: PaymentFrequency
+  /** Fecha del siguiente pago a partir de hoy (los recurrentes se repiten desde nextDueDate). */
+  nextOccurrence: string
+  /** Pago único cuya fecha ya pasó. */
+  overdue: boolean
 }
 
 export interface CreateScheduledPayment {

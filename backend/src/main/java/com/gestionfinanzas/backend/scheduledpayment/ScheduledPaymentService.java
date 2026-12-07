@@ -1,7 +1,11 @@
 package com.gestionfinanzas.backend.scheduledpayment;
 
+import com.gestionfinanzas.backend.config.AppTime;
+
 import com.gestionfinanzas.backend.transaction.UserNotFoundException;
 import com.gestionfinanzas.backend.user.UserRepository;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -11,16 +15,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class ScheduledPaymentService {
     private final ScheduledPaymentRepository repository;
     private final UserRepository userRepository;
+    private final AppTime appTime;
 
-    public ScheduledPaymentService(ScheduledPaymentRepository repository, UserRepository userRepository) {
+    public ScheduledPaymentService(ScheduledPaymentRepository repository, UserRepository userRepository,
+                                   AppTime appTime) {
         this.repository = repository;
         this.userRepository = userRepository;
+        this.appTime = appTime;
     }
 
     @Transactional(readOnly = true)
     public List<ScheduledPaymentDtos.Response> findAll(UUID userId) {
+        LocalDate today = appTime.today();
         return repository.findByUserIdOrderByNextDueDateAsc(userId).stream()
-                .map(ScheduledPaymentDtos.Response::from).toList();
+                .map(payment -> ScheduledPaymentDtos.Response.from(payment, today))
+                .sorted(Comparator.comparing(ScheduledPaymentDtos.Response::nextOccurrence))
+                .toList();
     }
 
     @Transactional
@@ -30,7 +40,7 @@ public class ScheduledPaymentService {
         }
         ScheduledPayment payment = new ScheduledPayment(userId, request.name().trim(),
                 request.amount(), request.category().trim(), request.nextDueDate(), request.frequency());
-        return ScheduledPaymentDtos.Response.from(repository.save(payment));
+        return ScheduledPaymentDtos.Response.from(repository.save(payment), appTime.today());
     }
 
     @Transactional

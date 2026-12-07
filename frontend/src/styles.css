@@ -178,3 +178,29 @@ h2 { font-family: 'Space Grotesk', sans-serif; font-size: 17px; letter-spacing: 
 .auth-notice { background: #eaffd0; border-radius: 8px; color: #45692a; font-size: 12px; line-height: 1.5; margin-bottom: 16px; padding: 12px 14px; }
 [data-theme='dark'] .auth-notice { background: #2b4526; color: #cfeeb0; }
 [data-theme='dark'] .auth-link { color: #cbb0ff; }
+
+/* Avisos de pagos programados */
+.upcoming-panel { margin-top: 17px; }
+.upcoming-totals { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 18px 0 8px; }
+.upcoming-total { background: #f5f6fa; border-radius: 10px; display: grid; gap: 5px; padding: 14px 16px; }
+.upcoming-total span { color: #777c8b; font-size: 11px; }
+.upcoming-total strong { font-family: 'Space Grotesk', sans-serif; font-size: 20px; letter-spacing: -.5px; }
+.upcoming-total small { color: #999eac; font-size: 10px; }
+.upcoming-total.overdue { background: #ffe3e8; }
+.upcoming-total.overdue strong { color: #b23a52; }
+.upcoming-empty, .upcoming-calm { color: #969aa8; font-size: 12px; margin-top: 14px; }
+.upcoming-empty { align-items: center; display: flex; gap: 12px; justify-content: space-between; }
+.due-tag { border-radius: 20px; display: inline-block; font-size: 9px; font-weight: 700; margin-left: 4px; padding: 2px 7px; vertical-align: 1px; }
+.due-tag.overdue { background: #ffe3e8; color: #b23a52; }
+.due-tag.today { background: #ffd476; color: #6b4e00; }
+.due-tag.soon { background: #f0e5ff; color: #7754ba; }
+.due-tag.later { background: #f0f1f5; color: #777c8b; }
+[data-theme='dark'] .upcoming-total { background: #2a2c36; }
+[data-theme='dark'] .upcoming-total span, [data-theme='dark'] .upcoming-total small { color: #aab0c0; }
+[data-theme='dark'] .upcoming-total.overdue { background: #4a2530; }
+[data-theme='dark'] .upcoming-total.overdue strong { color: #ff9aab; }
+[data-theme='dark'] .due-tag.overdue { background: #4a2530; color: #ff9aab; }
+[data-theme='dark'] .due-tag.today { background: #5a4a1c; color: #ffd476; }
+[data-theme='dark'] .due-tag.soon { background: #382b4b; color: #cbb0ff; }
+[data-theme='dark'] .due-tag.later { background: #33363f; color: #aab0c0; }
+@media (max-width: 700px) { .upcoming-totals { grid-template-columns: 1fr; } }

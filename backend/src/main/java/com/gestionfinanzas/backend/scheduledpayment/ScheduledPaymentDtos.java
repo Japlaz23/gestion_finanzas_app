@@ -21,11 +21,18 @@ public final class ScheduledPaymentDtos {
             @NotNull PaymentFrequency frequency) {
     }
 
+    /**
+     * {@code nextDueDate} es la fecha guardada (primer pago); {@code nextOccurrence}, la del siguiente
+     * pago a partir de hoy; {@code overdue}, si es un pago único cuya fecha ya pasó.
+     */
     public record Response(UUID id, String name, BigDecimal amount, String category,
-                           LocalDate nextDueDate, PaymentFrequency frequency) {
-        static Response from(ScheduledPayment payment) {
+                           LocalDate nextDueDate, PaymentFrequency frequency,
+                           LocalDate nextOccurrence, boolean overdue) {
+        static Response from(ScheduledPayment payment, LocalDate today) {
             return new Response(payment.getId(), payment.getName(), payment.getAmount(),
-                    payment.getCategory(), payment.getNextDueDate(), payment.getFrequency());
+                    payment.getCategory(), payment.getNextDueDate(), payment.getFrequency(),
+                    PaymentSchedule.nextOccurrence(payment.getNextDueDate(), payment.getFrequency(), today),
+                    PaymentSchedule.isOverdue(payment.getNextDueDate(), payment.getFrequency(), today));
         }
     }
 }

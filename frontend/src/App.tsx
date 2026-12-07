@@ -50,6 +50,25 @@ function takeResetToken(): string | null {
   return match[1]
 }
 
+const longDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' })
+const frequencyLabels: Record<PaymentFrequency, string> = { ONCE: 'Una vez', WEEKLY: 'Semanal', MONTHLY: 'Mensual' }
+
+/** Días desde hoy hasta una fecha "YYYY-MM-DD" (negativo si ya pasó). */
+function daysUntil(isoDate: string) {
+  const today = new Date()
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return Math.round((Date.UTC(year, month - 1, day) - start) / 86_400_000)
+}
+
+function dueLabel(payment: ScheduledPayment) {
+  if (payment.overdue) return { text: 'Vencido', tone: 'overdue' }
+  const days = daysUntil(payment.nextOccurrence)
+  if (days <= 0) return { text: 'Hoy', tone: 'today' }
+  if (days === 1) return { text: 'Mañana', tone: 'soon' }
+  return { text: `En ${days} días`, tone: days <= 7 ? 'soon' : 'later' }
+}
+
 function dateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -364,6 +383,8 @@ function App() {
 
         {activeSection === 'resumen' && summary && <MoneyPanel summary={summary} onConnectBank={() => setActiveSection('bancos')} />}
 
+        {activeSection === 'resumen' && <UpcomingPaymentsPanel payments={scheduledPayments} onOpen={() => setActiveSection('pagos')} onCreate={() => setShowPaymentForm(true)} />}
+
         {activeSection === 'resumen' && <section className="dashboard-grid">
           <div className="panel spending-panel">
             <div className="panel-heading"><div><h2>En qué se va tu dinero</h2><p>Gastos agrupados por categoría</p></div><span className="panel-icon">⌁</span></div>
@@ -414,7 +435,7 @@ function App() {
 
         {activeSection === 'pagos' && <section className="panel transactions-page">
           <div className="section-intro"><div><h2>Pagos programados</h2><p>Ten control de tus próximos recibos y pagos recurrentes.</p></div><button className="primary-button" onClick={() => setShowPaymentForm(true)}>+ Programar pago</button></div>
-          {scheduledPayments.length === 0 ? <EmptyState text="Aún no tienes pagos programados." /> : <div className="transaction-list">{scheduledPayments.map((payment) => <div className="transaction-row" key={payment.id}><span className="transaction-icon expense">◷</span><div className="transaction-name"><strong>{payment.name}</strong><small>{payment.category} · {new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(new Date(`${payment.nextDueDate}T12:00:00`))} · {payment.frequency === 'ONCE' ? 'Una vez' : payment.frequency === 'WEEKLY' ? 'Semanal' : 'Mensual'}</small></div><strong className="amount expense">{money.format(payment.amount)}</strong><button className="delete-button" title="Eliminar" onClick={() => void handleDeletePayment(payment)}>×</button></div>)}</div>}
+          {scheduledPayments.length === 0 ? <EmptyState text="Aún no tienes pagos programados." /> : <div className="transaction-list">{scheduledPayments.map((payment) => <PaymentRow key={payment.id} payment={payment} onDelete={handleDeletePayment} />)}</div>}
         </section>}
 
         {activeSection === 'objetivos' && <section className="panel transactions-page">
@@ -547,6 +568,41 @@ function ResetPasswordScreen({ token, onDone }: { token: string; onDone: (notice
     </form>
     <button className="auth-switch" onClick={() => onDone('')}>Volver a iniciar sesión</button>
   </div></main>
+}
+
+function PaymentRow({ payment, onDelete }: { payment: ScheduledPayment; onDelete?: (payment: ScheduledPayment) => Promise<void> }) {
+  const due = dueLabel(payment)
+  return <div className="transaction-row">
+    <span className="transaction-icon expense">◷</span>
+    <div className="transaction-name"><strong>{payment.name}</strong><small>{payment.category} · {longDate.format(new Date(`${payment.nextOccurrence}T12:00:00`))} · {frequencyLabels[payment.frequency]} <span className={`due-tag ${due.tone}`}>{due.text}</span></small></div>
+    <strong className="amount expense">{money.format(payment.amount)}</strong>
+    {onDelete && <button className="delete-button" title="Eliminar" onClick={() => void onDelete(payment)}>×</button>}
+  </div>
+}
+
+function UpcomingPaymentsPanel({ payments, onOpen, onCreate }: { payments: ScheduledPayment[]; onOpen: () => void; onCreate: () => void }) {
+  const overdue = payments.filter((payment) => payment.overdue)
+  const pending = payments.filter((payment) => !payment.overdue)
+  const next7 = pending.filter((payment) => daysUntil(payment.nextOccurrence) <= 7)
+  const next30 = pending.filter((payment) => daysUntil(payment.nextOccurrence) <= 30)
+  const total = (items: ScheduledPayment[]) => items.reduce((sum, payment) => sum + payment.amount, 0)
+  const shown = [...overdue, ...next7]
+
+  return <section className="panel upcoming-panel">
+    <div className="panel-heading"><div><h2>Próximos pagos</h2><p>Lo que tienes que pagar pronto</p></div><button className="text-button" onClick={onOpen}>Ver todos <span>→</span></button></div>
+    {payments.length === 0
+      ? <div className="upcoming-empty"><p>No tienes pagos programados.</p><button className="text-button" onClick={onCreate}>Programar un pago <span>＋</span></button></div>
+      : <>
+        <div className="upcoming-totals">
+          <div className={`upcoming-total${overdue.length ? ' overdue' : ''}`}><span>Vencidos</span><strong>{money.format(total(overdue))}</strong><small>{overdue.length} {overdue.length === 1 ? 'pago' : 'pagos'}</small></div>
+          <div className="upcoming-total"><span>Próximos 7 días</span><strong>{money.format(total(next7))}</strong><small>{next7.length} {next7.length === 1 ? 'pago' : 'pagos'}</small></div>
+          <div className="upcoming-total"><span>Próximos 30 días</span><strong>{money.format(total(next30))}</strong><small>{next30.length} {next30.length === 1 ? 'pago' : 'pagos'}</small></div>
+        </div>
+        {shown.length === 0
+          ? <p className="upcoming-calm">Nada vence en los próximos 7 días.</p>
+          : <div className="transaction-list">{shown.map((payment) => <PaymentRow key={payment.id} payment={payment} />)}</div>}
+      </>}
+  </section>
 }
 
 function SourceFilter({ value, onChange }: { value: 'ALL' | TransactionSource; onChange: (value: 'ALL' | TransactionSource) => void }) {
