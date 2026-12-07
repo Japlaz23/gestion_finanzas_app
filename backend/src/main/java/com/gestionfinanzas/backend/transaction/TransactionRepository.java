@@ -25,6 +25,14 @@ public interface TransactionRepository extends JpaRepository<FinancialTransactio
                                              @Param("from") Instant from,
                                              @Param("to") Instant to);
 
+    @Query("""
+            select t.externalId from FinancialTransaction t
+            where t.userId = :userId and t.bankAccountUid = :accountUid and t.externalId in :externalIds
+            """)
+    java.util.Set<String> findExistingExternalIds(@Param("userId") UUID userId,
+                                                  @Param("accountUid") String accountUid,
+                                                  @Param("externalIds") java.util.Collection<String> externalIds);
+
     interface CategoryTotal {
         String getCategory();
         TransactionType getType();

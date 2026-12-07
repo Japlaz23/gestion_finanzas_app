@@ -72,6 +72,8 @@ create index if not exists transactions_user_category_idx
     on transactions (user_id, category);
 
 -- Fase 1: origen del movimiento (efectivo o banco) e importación bancaria.
+alter table bank_connections
+    add column if not exists last_synced_at timestamptz;
 alter table transactions
     add column if not exists source varchar(10) not null default 'CASH';
 alter table transactions

@@ -32,6 +32,9 @@ public class BankConnection {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "last_synced_at")
+    private Instant lastSyncedAt;
+
     protected BankConnection() {
     }
 
@@ -77,5 +80,13 @@ public class BankConnection {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getLastSyncedAt() {
+        return lastSyncedAt;
+    }
+
+    public void markSynced(Instant syncedAt) {
+        this.lastSyncedAt = syncedAt;
     }
 }

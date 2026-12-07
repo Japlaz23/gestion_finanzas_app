@@ -91,6 +91,12 @@ public class BankingController {
                 CurrentUser.id(jwt), connectionId, accountUid, effectiveFrom, effectiveTo);
     }
 
+    @PostMapping("/connections/{connectionId}/sync")
+    public BankingDtos.SyncResponse sync(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID connectionId) {
+        return service.sync(CurrentUser.id(jwt), connectionId);
+    }
+
     @DeleteMapping("/connections/{connectionId}")
     public ResponseEntity<Void> disconnect(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID connectionId) {

@@ -4,9 +4,16 @@ import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
+import com.gestionfinanzas.backend.transaction.FinancialTransaction;
+import com.gestionfinanzas.backend.transaction.TransactionRepository;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -17,11 +24,15 @@ public class BankingService {
     private static final long AUTHORIZATION_LIFETIME_SECONDS = 600;
     private static final long CONSENT_LIFETIME_DAYS = 90;
     private static final int MAX_TRANSACTION_PAGES = 10;
+    private static final int MAX_SYNC_PAGES = 50;
+    static final int SYNC_DAYS = 90;
+    static final String IMPORTED_CATEGORY = "Otros";
     private final EnableBankingClient client;
     private final EnableBankingProperties properties;
     private final BankDataEncryptionService encryptionService;
     private final BankAuthorizationRequestRepository authorizationRepository;
     private final BankConnectionRepository connectionRepository;
+    private final TransactionRepository transactionRepository;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public BankingService(
@@ -29,12 +40,14 @@ public class BankingService {
             EnableBankingProperties properties,
             BankDataEncryptionService encryptionService,
             BankAuthorizationRequestRepository authorizationRepository,
-            BankConnectionRepository connectionRepository) {
+            BankConnectionRepository connectionRepository,
+            TransactionRepository transactionRepository) {
         this.client = client;
         this.properties = properties;
         this.encryptionService = encryptionService;
         this.authorizationRepository = authorizationRepository;
         this.connectionRepository = connectionRepository;
+        this.transactionRepository = transactionRepository;
     }
 
     public List<BankingDtos.AspspResponse> listAspsps(String country) {
@@ -162,6 +175,7 @@ public class BankingService {
                     connection.getAspspName(),
                     connection.getCountry(),
                     connection.getAccessValidUntil(),
+                    connection.getLastSyncedAt(),
                     accounts));
         }
         return connections;
@@ -177,17 +191,82 @@ public class BankingService {
         if (!accountUids(client.getSession(sessionId)).contains(accountUid)) {
             throw new BankConnectionNotFoundException();
         }
+        BankTransactionMapper mapper = new BankTransactionMapper();
         List<BankingDtos.TransactionResponse> result = new ArrayList<>();
-        int index = 0;
+        for (JsonNode transaction : fetchTransactions(accountUid, from, to, MAX_TRANSACTION_PAGES)) {
+            result.add(toTransaction(transaction, mapper));
+        }
+        return result;
+    }
+
+    /**
+     * Importa como movimientos de origen BANK los movimientos contabilizados de los últimos
+     * {@value #SYNC_DAYS} días de todas las cuentas de la conexión. Los ya importados se omiten.
+     */
+    public BankingDtos.SyncResponse sync(UUID userId, UUID connectionId) {
+        BankConnection connection = findConnection(userId, connectionId);
+        String sessionId = decryptSession(connection);
+        List<String> accountUids = accountUids(client.getSession(sessionId));
+        LocalDate to = LocalDate.now(ZoneOffset.UTC);
+        LocalDate from = to.minusDays(SYNC_DAYS);
+
+        int imported = 0;
+        int alreadyImported = 0;
+        int ignored = 0;
+        for (String accountUid : accountUids) {
+            BankTransactionMapper mapper = new BankTransactionMapper();
+            Map<String, BankTransactionMapper.BankMovement> movements = new LinkedHashMap<>();
+            for (JsonNode transaction : fetchTransactions(accountUid, from, to, MAX_SYNC_PAGES)) {
+                Optional<BankTransactionMapper.BankMovement> movement = mapper.toMovement(transaction);
+                if (movement.isEmpty()) {
+                    ignored++;
+                } else if (movements.putIfAbsent(movement.get().externalId(), movement.get()) != null) {
+                    alreadyImported++;
+                }
+            }
+            if (movements.isEmpty()) {
+                continue;
+            }
+            Set<String> existing = transactionRepository.findExistingExternalIds(
+                    userId, accountUid, movements.keySet());
+            List<FinancialTransaction> toSave = new ArrayList<>();
+            for (BankTransactionMapper.BankMovement movement : movements.values()) {
+                if (existing.contains(movement.externalId())) {
+                    alreadyImported++;
+                    continue;
+                }
+                toSave.add(FinancialTransaction.fromBank(
+                        userId,
+                        movement.type(),
+                        movement.amount(),
+                        IMPORTED_CATEGORY,
+                        movement.description(),
+                        movement.occurredAt(),
+                        connection.getId(),
+                        accountUid,
+                        movement.externalId()));
+            }
+            transactionRepository.saveAll(toSave);
+            imported += toSave.size();
+        }
+
+        Instant syncedAt = Instant.now();
+        connection.markSynced(syncedAt);
+        connectionRepository.save(connection);
+        return new BankingDtos.SyncResponse(imported, alreadyImported, ignored, accountUids.size(), syncedAt);
+    }
+
+    private List<JsonNode> fetchTransactions(String accountUid, LocalDate from, LocalDate to, int maxPages) {
+        List<JsonNode> result = new ArrayList<>();
         String continuationKey = null;
-        for (int page = 0; page < MAX_TRANSACTION_PAGES; page++) {
+        for (int page = 0; page < maxPages; page++) {
             JsonNode response = client.getAccountTransactions(accountUid, from, to, continuationKey);
             JsonNode transactions = response.path("transactions");
             if (!transactions.isArray()) {
                 throw new BankingProviderException("Enable Banking devolvió movimientos no válidos", null);
             }
             for (JsonNode transaction : transactions) {
-                result.add(toTransaction(transaction, index++));
+                result.add(transaction);
             }
             continuationKey = text(response, "continuation_key");
             if (continuationKey.isBlank()) {
@@ -265,45 +344,15 @@ public class BankingService {
                 balances);
     }
 
-    private BankingDtos.TransactionResponse toTransaction(JsonNode transaction, int index) {
+    private BankingDtos.TransactionResponse toTransaction(JsonNode transaction, BankTransactionMapper mapper) {
         JsonNode amount = transaction.path("transaction_amount");
-        String description = text(transaction, "note");
-        if (description.isBlank()) {
-            JsonNode remittance = transaction.path("remittance_information");
-            if (remittance.isArray()) {
-                List<String> parts = new ArrayList<>();
-                for (JsonNode part : remittance) {
-                    if (!part.asText().isBlank()) {
-                        parts.add(part.asText());
-                    }
-                }
-                description = String.join(" · ", parts);
-            }
-        }
-        if (description.isBlank()) {
-            description = text(transaction.path("creditor"), "name");
-        }
-        if (description.isBlank()) {
-            description = text(transaction.path("debtor"), "name");
-        }
-        String id = text(transaction, "transaction_id");
-        if (id.isBlank()) {
-            id = text(transaction, "entry_reference");
-        }
-        if (id.isBlank()) {
-            id = text(transaction, "booking_date") + "-" + text(amount, "amount") + "-" + index;
-        }
-        String date = text(transaction, "booking_date");
-        if (date.isBlank()) {
-            date = text(transaction, "transaction_date");
-        }
         return new BankingDtos.TransactionResponse(
-                id,
+                mapper.externalId(transaction),
                 text(amount, "amount"),
                 text(amount, "currency"),
                 text(transaction, "credit_debit_indicator"),
-                description,
-                date,
+                BankTransactionMapper.description(transaction),
+                BankTransactionMapper.date(transaction),
                 text(transaction, "status"));
     }
 
