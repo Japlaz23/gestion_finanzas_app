@@ -171,3 +171,10 @@ h2 { font-family: 'Space Grotesk', sans-serif; font-size: 17px; letter-spacing: 
   .transaction-toolbar .source-filter { margin-left: 0; }
   .bank-connection-actions { flex-wrap: wrap; }
 }
+
+/* Recuperación de contraseña */
+.auth-link { background: none; border: 0; color: #7f61bb; font-size: 11px; justify-self: end; margin-top: -6px; padding: 0; }
+.auth-link:hover, .auth-switch:hover { text-decoration: underline; }
+.auth-notice { background: #eaffd0; border-radius: 8px; color: #45692a; font-size: 12px; line-height: 1.5; margin-bottom: 16px; padding: 12px 14px; }
+[data-theme='dark'] .auth-notice { background: #2b4526; color: #cfeeb0; }
+[data-theme='dark'] .auth-link { color: #cbb0ff; }

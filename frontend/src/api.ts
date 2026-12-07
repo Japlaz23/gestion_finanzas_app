@@ -111,6 +111,21 @@ export function login(email: string, password: string): Promise<AuthUser> {
   })
 }
 
+/** Siempre resuelve igual, exista o no la cuenta. */
+export function forgotPassword(email: string): Promise<void> {
+  return request('/auth/password/forgot', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export function resetPassword(token: string, password: string): Promise<void> {
+  return request('/auth/password/reset', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
+  })
+}
+
 export function createTransaction(transaction: CreateTransaction): Promise<Transaction> {
   return request('/transactions', {
     method: 'POST',
