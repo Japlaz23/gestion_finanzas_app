@@ -56,7 +56,8 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(BankingProviderException.class)
     public ResponseEntity<Map<String, String>> handleBankingProvider(BankingProviderException exception) {
+        // Los mensajes los construye el backend; el detalle del proveedor ya viene saneado.
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body(Map.of("error", "Enable Banking no pudo completar la solicitud"));
+                .body(Map.of("error", exception.getMessage()));
     }
 }

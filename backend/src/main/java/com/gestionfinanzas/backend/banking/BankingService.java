@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
@@ -23,7 +25,10 @@ import tools.jackson.databind.JsonNode;
 public class BankingService {
 
     private static final long AUTHORIZATION_LIFETIME_SECONDS = 600;
+    private static final Logger log = LoggerFactory.getLogger(BankingService.class);
     private static final long CONSENT_LIFETIME_DAYS = 90;
+    /** Margen para que el consentimiento pedido no supere el máximo del banco por segundos. */
+    private static final long CONSENT_MARGIN_SECONDS = 3600;
     private static final int MAX_TRANSACTION_PAGES = 10;
     private static final int MAX_SYNC_PAGES = 50;
     static final int SYNC_DAYS = 90;
@@ -88,7 +93,7 @@ public class BankingService {
                     request.country(),
                     state,
                     properties.redirectUrl(),
-                    Instant.now().plusSeconds(CONSENT_LIFETIME_DAYS * 24 * 60 * 60));
+                    Instant.now().plusSeconds(consentSeconds(request.aspspName(), request.country())));
             String url = text(response, "url");
             if (url.isBlank()) {
                 throw new BankingProviderException(
@@ -101,10 +106,9 @@ public class BankingService {
                 throw new BankingProviderException(
                         "Enable Banking devolvió un enlace de autorización no válido", exception);
             }
-            if (!"https".equalsIgnoreCase(authorizationUri.getScheme())
-                    || !"auth.enablebanking.com".equalsIgnoreCase(authorizationUri.getHost())
-                    || authorizationUri.getUserInfo() != null
-                    || authorizationUri.getPort() != -1) {
+            if (!isEnableBankingUrl(authorizationUri)) {
+                log.warn("Enlace de autorización rechazado: esquema {}, host {}",
+                        authorizationUri.getScheme(), authorizationUri.getHost());
                 throw new BankingProviderException(
                         "Enable Banking devolvió un enlace de autorización no válido", null);
             }
@@ -113,6 +117,42 @@ public class BankingService {
             authorizationRepository.deleteById(state);
             throw exception;
         }
+    }
+
+    /** Solo HTTPS a enablebanking.com o sus subdominios, sin usuario ni puerto: evita redirecciones abiertas. */
+    static boolean isEnableBankingUrl(URI uri) {
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+        return "https".equalsIgnoreCase(uri.getScheme())
+                && (host.equals("enablebanking.com") || host.endsWith(".enablebanking.com"))
+                && uri.getUserInfo() == null
+                && uri.getPort() == -1;
+    }
+
+    /**
+     * Duración del consentimiento: {@value #CONSENT_LIFETIME_DAYS} días o el máximo que admita el banco
+     * ({@code maximum_consent_validity}, en segundos), lo que sea menor.
+     */
+    private long consentSeconds(String aspspName, String country) {
+        long wanted = CONSENT_LIFETIME_DAYS * 24 * 60 * 60;
+        try {
+            for (JsonNode aspsp : client.listAspsps(country).path("aspsps")) {
+                if (aspspName.equals(text(aspsp, "name"))) {
+                    return consentSeconds(wanted, aspsp.path("maximum_consent_validity").asLong(0));
+                }
+            }
+        } catch (BankingException exception) {
+            log.warn("No se pudo consultar la validez máxima del consentimiento de {}: {}",
+                    aspspName, exception.getMessage());
+        }
+        return wanted;
+    }
+
+    static long consentSeconds(long wanted, long maximum) {
+        if (maximum <= 0) {
+            return wanted;
+        }
+        long allowed = maximum > 2 * CONSENT_MARGIN_SECONDS ? maximum - CONSENT_MARGIN_SECONDS : maximum;
+        return Math.min(wanted, allowed);
     }
 
     public void cancelAuthorization(String state) {
