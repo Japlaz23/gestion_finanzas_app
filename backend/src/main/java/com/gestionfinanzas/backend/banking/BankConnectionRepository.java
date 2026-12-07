@@ -10,4 +10,6 @@ public interface BankConnectionRepository extends JpaRepository<BankConnection, 
     List<BankConnection> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
     Optional<BankConnection> findByIdAndUserId(UUID id, UUID userId);
+
+    List<BankConnection> findByUserId(UUID userId);
 }

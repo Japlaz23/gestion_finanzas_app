@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -34,6 +35,10 @@ public class BankConnection {
 
     @Column(name = "last_synced_at")
     private Instant lastSyncedAt;
+
+    /** Suma de los saldos de las cuentas de la conexión en la última sincronización. */
+    @Column(name = "last_balance", precision = 19, scale = 2)
+    private BigDecimal lastBalance;
 
     protected BankConnection() {
     }
@@ -86,7 +91,14 @@ public class BankConnection {
         return lastSyncedAt;
     }
 
-    public void markSynced(Instant syncedAt) {
+    public BigDecimal getLastBalance() {
+        return lastBalance;
+    }
+
+    public void markSynced(Instant syncedAt, BigDecimal balance) {
         this.lastSyncedAt = syncedAt;
+        if (balance != null) {
+            this.lastBalance = balance;
+        }
     }
 }

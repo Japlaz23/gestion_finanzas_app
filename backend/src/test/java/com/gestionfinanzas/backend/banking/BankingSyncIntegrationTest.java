@@ -74,6 +74,13 @@ class BankingSyncIntegrationTest {
                         ]}
                         """));
 
+        when(client.getAccountBalances("acc-1")).thenReturn(JSON.readTree("""
+                {"balances":[
+                  {"balance_type":"ITAV","balance_amount":{"amount":"999.00","currency":"EUR"}},
+                  {"balance_type":"CLBD","balance_amount":{"amount":"2450.30","currency":"EUR"}}
+                ]}
+                """));
+
         BankingDtos.SyncResponse first = service.sync(userId, connectionId);
         BankingDtos.SyncResponse second = service.sync(userId, connectionId);
 
@@ -92,7 +99,9 @@ class BankingSyncIntegrationTest {
         });
         assertThat(stored.get(0).getType()).isEqualTo(TransactionType.EXPENSE);
         assertThat(stored.get(1).getType()).isEqualTo(TransactionType.INCOME);
-        assertThat(connectionRepository.findById(connectionId).orElseThrow().getLastSyncedAt()).isNotNull();
+        BankConnection synced = connectionRepository.findById(connectionId).orElseThrow();
+        assertThat(synced.getLastSyncedAt()).isNotNull();
+        assertThat(synced.getLastBalance()).isEqualByComparingTo("2450.30");
     }
 
     @Test

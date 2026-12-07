@@ -1,5 +1,6 @@
 package com.gestionfinanzas.backend.banking;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -251,9 +252,53 @@ public class BankingService {
         }
 
         Instant syncedAt = Instant.now();
-        connection.markSynced(syncedAt);
+        connection.markSynced(syncedAt, totalBalance(accountUids));
         connectionRepository.save(connection);
         return new BankingDtos.SyncResponse(imported, alreadyImported, ignored, accountUids.size(), syncedAt);
+    }
+
+    /** Suma del saldo de cada cuenta, o null si no se pudo leer el de alguna. */
+    private BigDecimal totalBalance(List<String> accountUids) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (String accountUid : accountUids) {
+            BigDecimal balance;
+            try {
+                balance = preferredBalance(client.getAccountBalances(accountUid));
+            } catch (BankingException exception) {
+                return null;
+            }
+            if (balance == null) {
+                return null;
+            }
+            total = total.add(balance);
+        }
+        return total;
+    }
+
+    /** Saldo contable si existe; si no, el disponible o el primero que devuelva el banco. */
+    static BigDecimal preferredBalance(JsonNode balanceResponse) {
+        if (balanceResponse == null || !balanceResponse.path("balances").isArray()) {
+            return null;
+        }
+        JsonNode chosen = null;
+        int chosenRank = Integer.MAX_VALUE;
+        List<String> preference = List.of("CLBD", "ITBD", "XPCD", "CLAV", "ITAV", "OPBD");
+        for (JsonNode balance : balanceResponse.path("balances")) {
+            int rank = preference.indexOf(balance.path("balance_type").asText(""));
+            rank = rank < 0 ? preference.size() : rank;
+            if (rank < chosenRank) {
+                chosen = balance;
+                chosenRank = rank;
+            }
+        }
+        if (chosen == null) {
+            return null;
+        }
+        try {
+            return new BigDecimal(chosen.path("balance_amount").path("amount").asText("").trim());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
     }
 
     private List<JsonNode> fetchTransactions(String accountUid, LocalDate from, LocalDate to, int maxPages) {

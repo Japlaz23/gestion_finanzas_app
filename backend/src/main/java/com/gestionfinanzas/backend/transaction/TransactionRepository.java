@@ -18,12 +18,41 @@ public interface TransactionRepository extends JpaRepository<FinancialTransactio
             select t.category as category, t.type as type, sum(t.amount) as total
             from FinancialTransaction t
             where t.userId = :userId and t.occurredAt >= :from and t.occurredAt < :to
+              and t.source in :sources
             group by t.category, t.type
             order by sum(t.amount) desc
             """)
     List<CategoryTotal> summarizeByCategory(@Param("userId") UUID userId,
                                              @Param("from") Instant from,
-                                             @Param("to") Instant to);
+                                             @Param("to") Instant to,
+                                             @Param("sources") java.util.Collection<TransactionSource> sources);
+
+    @Query("""
+            select t.source as source, t.type as type, sum(t.amount) as total
+            from FinancialTransaction t
+            where t.userId = :userId and t.occurredAt >= :from and t.occurredAt < :to
+            group by t.source, t.type
+            """)
+    List<SourceTotal> summarizeBySource(@Param("userId") UUID userId,
+                                        @Param("from") Instant from,
+                                        @Param("to") Instant to);
+
+    /** Ingresos menos gastos de un origen desde siempre hasta {@code until}. */
+    @Query("""
+            select coalesce(sum(case when t.type = com.gestionfinanzas.backend.transaction.TransactionType.INCOME
+                                     then t.amount else -t.amount end), 0)
+            from FinancialTransaction t
+            where t.userId = :userId and t.source = :source and t.occurredAt < :until
+            """)
+    java.math.BigDecimal netBalance(@Param("userId") UUID userId,
+                                    @Param("source") TransactionSource source,
+                                    @Param("until") Instant until);
+
+    interface SourceTotal {
+        TransactionSource getSource();
+        TransactionType getType();
+        java.math.BigDecimal getTotal();
+    }
 
     @Query("""
             select t.externalId from FinancialTransaction t
